@@ -46,7 +46,7 @@ Andere Addons können die API in [`UI/API.lua`](UI/API.lua) nutzen.
 
 ## Installation
 
-- **CurseForge:** AddOn List+ über die CurseForge-App installieren.
+- **CurseForge:** [AddOn List+](https://www.curseforge.com/wow/addons/addon-list-plus) über die CurseForge-App installieren.
 - **Manuell:** den Ordner `AddOnListPlus` nach `World of Warcraft/_retail_/Interface/AddOns` kopieren (`_forever_` für WoW Forever, `_classic_era_`, `_anniversary_` oder `_classic_` für Classic).
 
 ## Dank und Inspiration
