@@ -5,7 +5,7 @@
 ## Category: User Interface
 ## Category-deDE: Benutzerinterface
 ## Author: whytspace
-## Version: 0
+## Version: 1
 ## IconTexture: Interface\AddOns\AddOnListPlus\Assets\logo
 ## SavedVariables: AddOnListPlusDB
 ## X-Website: https://github.com/whytspace/AddOnListPlus
