@@ -55,6 +55,13 @@ SlashCmdList.ADDONLISTPLUS = function(message)
     ns.Events.Check(true)
   elseif command == "why" then
     why()
+    --@do-not-package@
+    -- Maintainer tools for README screenshots; the packager strips them from releases.
+  elseif command == "shot" then
+    ns.Screenshot:Capture()
+  elseif command:match("^shot tour") then
+    ns.ScreenshotTour:Run(command:match("^shot tour%s+(%S+)"))
+    --@end-do-not-package@
   elseif command == "" then
     toggleList()
   else

@@ -26,3 +26,6 @@ ignore:
   - Assets/*.svg
   - docs
   - scripts
+  # Maintainer tools, also cut from AddOnListPlus.toc and UI/SlashCommands.lua by @do-not-package@.
+  - UI/Screenshot.lua
+  - UI/ScreenshotTour.lua

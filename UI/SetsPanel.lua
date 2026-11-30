@@ -300,8 +300,12 @@ local function buildConditionsMenu(root, set)
     end,
   }
   local keys, titles = sortedConditionKeys()
+  -- The submenu buttons by condition type, so the screenshot tour can open one.
+  SetsPanel.conditionMenus = {}
   for _, key in ipairs(keys) do
-    builders[key](root:CreateButton(titles[key]))
+    local submenu = root:CreateButton(titles[key])
+    SetsPanel.conditionMenus[key] = submenu
+    builders[key](submenu)
   end
 
   root:CreateButton(L["Clear conditions"], function()
@@ -574,6 +578,26 @@ local function createSetup()
     ns.Events.Setup(setup.choices[setup.selected].addons)
   end)
   return setup
+end
+
+-- Opens a set's right-click menu next to its row, for the screenshot tour. Returns the menu, or nil.
+function SetsPanel.OpenMenu(set)
+  local row
+  panel.ScrollBox:ForEachFrame(function(frame)
+    if frame.set == set then
+      row = frame
+    end
+  end)
+  if not row then
+    return nil
+  end
+  openMenu(row, set)
+  local menu = Menu.GetManager():GetOpenMenu()
+  if menu then
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", row, "TOPRIGHT", -24, -4)
+  end
+  return menu
 end
 
 function SetsPanel.Refresh()

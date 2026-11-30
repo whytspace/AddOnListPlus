@@ -30,5 +30,9 @@ UI/GameMenu.lua
 UI/About.lua
 UI/Settings.lua
 UI/API.lua
+#@do-not-package@
+UI/Screenshot.lua
+UI/ScreenshotTour.lua
+#@end-do-not-package@
 UI/SlashCommands.lua
 UI/Events.lua
