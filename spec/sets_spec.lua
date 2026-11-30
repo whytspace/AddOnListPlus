@@ -1,0 +1,121 @@
+local addon = require("spec.helpers.addon")
+
+describe("Sets", function()
+  local ns, Sets, db
+
+  before_each(function()
+    ns = addon.load()
+    Sets = ns.Sets
+    db = ns.InitDB(nil)
+  end)
+
+  it("starts without sets; the setup creates a Default set that takes new add-ons", function()
+    assert.are.same({}, db.sets)
+    assert.is_false(Sets.IsSetUp(db))
+    Sets.Seed(db, {}, {})
+    assert.is_true(Sets.IsSetUp(db))
+    assert.are.equal(1, #db.sets)
+    assert.are.equal("Default", db.sets[1].name)
+    assert.is_true(db.sets[1].autoAddNew)
+  end)
+
+  it("keeps saved sets when loading saved variables", function()
+    local saved =
+      ns.InitDB({ sets = { { id = 7, name = "Mine", addons = { DBM = true }, conditions = {} } }, nextSetId = 8 })
+    assert.are.equal("Mine", saved.sets[1].name)
+    assert.are.equal(8, saved.nextSetId)
+  end)
+
+  it("drops level conditions saved in the old format", function()
+    local saved = ns.InitDB({
+      sets = {
+        { id = 1, name = "Default", addons = {}, conditions = {} },
+        { id = 2, name = "Raid", addons = {}, conditions = { level = { max = true }, faction = { Horde = true } } },
+      },
+    })
+    assert.are.same({ faction = { Horde = true } }, saved.sets[2].conditions)
+  end)
+
+  it("seeds the Default set with the enabled add-ons once", function()
+    assert.is_true(Sets.Seed(db, { "A", "B", "C" }, { A = true, C = true }))
+    assert.are.same({ A = true, C = true }, db.sets[1].addons)
+    assert.are.same({ A = true, B = true, C = true }, db.known)
+    assert.is_false(Sets.Seed(db, { "A", "B", "C" }, { B = true }))
+    assert.are.same({ A = true, C = true }, db.sets[1].addons)
+  end)
+
+  it("adds new add-ons only to sets that take them", function()
+    Sets.Seed(db, { "A" }, { A = true })
+    local raid = Sets.Create(db, "Raid")
+    local added = Sets.AddNew(db, { "A", "New" })
+    assert.are.same({ "New" }, added)
+    assert.is_true(db.sets[1].addons.New)
+    assert.is_nil(raid.addons.New)
+    assert.are.same({}, Sets.AddNew(db, { "A", "New" }))
+  end)
+
+  it("creates, renames and deletes sets; deleting the last one starts the setup again", function()
+    Sets.Seed(db, {}, {})
+    local raid = Sets.Create(db, "Raid")
+    assert.is_true(Sets.Rename(db, raid.id, "  Raiding "))
+    assert.are.equal("Raiding", raid.name)
+    assert.is_false(Sets.Rename(db, raid.id, "   "))
+    assert.is_true(Sets.Delete(db, db.sets[1].id))
+    assert.are.same({ raid }, db.sets)
+    assert.is_true(Sets.IsSetUp(db))
+    assert.is_true(Sets.Delete(db, raid.id))
+    assert.are.same({}, db.sets)
+    assert.is_false(Sets.IsSetUp(db))
+  end)
+
+  it("sorts sets by name, ignoring case", function()
+    Sets.Seed(db, {}, {})
+    local zulu = Sets.Create(db, "zulu")
+    local alpha = Sets.Create(db, "Alpha")
+    assert.are.same({ alpha, db.sets[1], zulu }, Sets.Sorted(db))
+  end)
+
+  it("moves add-ons into one set and out of the others", function()
+    Sets.Seed(db, {}, {})
+    local raid = Sets.Create(db, "Raid")
+    local mplus = Sets.Create(db, "Mythic+")
+    raid.addons = { DBM = true, ["DBM-Raids"] = true, Lib = true }
+    db.sets[1].addons = { DBM = true }
+    Sets.Move(db, mplus, { "DBM", "DBM-Raids", "Lib" }, { "DBM", "DBM-Raids" })
+    assert.are.same({ DBM = true, ["DBM-Raids"] = true, Lib = true }, mplus.addons)
+    assert.are.same({ Lib = true }, raid.addons)
+    assert.are.same({}, db.sets[1].addons)
+  end)
+
+  it("lists the other sets that include an add-on", function()
+    local raid = Sets.Create(db, "Raid")
+    local pvp = Sets.Create(db, "PvP")
+    Sets.SetAddOn(raid, "DBM", true)
+    Sets.SetAddOn(pvp, "DBM", true)
+    assert.are.same({ pvp, raid }, Sets.Containing(db, "DBM"))
+    assert.are.same({ pvp }, Sets.Containing(db, "DBM", raid))
+    Sets.SetAddOn(pvp, "DBM", false)
+    assert.are.same({}, Sets.Containing(db, "DBM", raid))
+  end)
+
+  it("counts as set up again when a snapshot brings back deleted sets", function()
+    Sets.Seed(db, { "A" }, { A = true })
+    local snapshot = Sets.Snapshot(db)
+    Sets.Delete(db, db.sets[1].id)
+    Sets.Restore(db, snapshot)
+    assert.is_false(Sets.Seed(db, { "A" }, {}))
+    assert.are.same({ A = true }, db.sets[1].addons)
+  end)
+
+  it("restores a snapshot", function()
+    Sets.Seed(db, {}, {})
+    local snapshot = Sets.Snapshot(db)
+    Sets.SetAddOn(db.sets[1], "A", true)
+    Sets.Create(db, "Raid")
+    Sets.Restore(db, snapshot)
+    assert.are.equal(1, #db.sets)
+    assert.is_nil(db.sets[1].addons.A)
+    Sets.SetAddOn(db.sets[1], "B", true)
+    assert.is_nil(snapshot.sets[1].addons.B)
+  end)
+end)

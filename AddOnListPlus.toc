@@ -1,0 +1,34 @@
+## Interface: 120105, 120107, 16001, 11509, 20506, 50504
+## Title: AddOn List+
+## Notes: Add-on sets that keep every character in sync, right inside the game's AddOn List.
+## Notes-deDE: Addon-Sets, die alle Charaktere auf dem gleichen Stand halten – direkt in der AddOn-Liste des Spiels.
+## Category: User Interface
+## Category-deDE: Benutzerinterface
+## Author: whytspace
+## Version: 0
+## IconTexture: Interface\AddOns\AddOnListPlus\Assets\logo
+## SavedVariables: AddOnListPlusDB
+## X-Website: https://github.com/whytspace/AddOnListPlus
+## X-Curse-Project-ID: 1842358
+
+Locales/Locales.lua
+Locales/deDE.lua
+Core.lua
+Sets.lua
+Conditions.lua
+Resolver.lua
+Sync.lua
+Performance.lua
+Grouping.lua
+Game.lua
+
+UI/Prompt.lua
+UI/AddonList.lua
+UI/SetsPanel.lua
+UI/Tooltip.lua
+UI/GameMenu.lua
+UI/About.lua
+UI/Settings.lua
+UI/API.lua
+UI/SlashCommands.lua
+UI/Events.lua
