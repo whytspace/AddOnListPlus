@@ -1,0 +1,37 @@
+name: Sets
+description: The wrong add-ons were enabled or disabled, or a set didn't apply when it should have.
+type: Bug
+labels: [sets]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Which set, which add-ons, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Output of `/alp why`
+      description: Type `/alp why` in the chat where it happened and paste the lines it prints.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where were you?
+      description: Character, class, level and location (open world, dungeon, Mythic+, raid, Delve, …).
+  - type: dropdown
+    id: client
+    attributes:
+      label: Game version
+      options:
+        - Retail
+        - WoW Forever
+        - Classic Era
+        - TBC Anniversary
+        - MoP Classic
+    validations:
+      required: true
