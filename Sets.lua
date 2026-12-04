@@ -150,6 +150,21 @@ function Sets.AddNew(db, installed)
   return added
 end
 
+-- Renames a character in the saved characters and in every set's character conditions.
+function Sets.RenameCharacter(db, old, new)
+  if db.characters[old] then
+    db.characters[new] = db.characters[new] or db.characters[old]
+    db.characters[old] = nil
+  end
+  for _, set in ipairs(db.sets) do
+    local characters = set.conditions.character
+    if characters and characters[old] then
+      characters[old] = nil
+      characters[new] = true
+    end
+  end
+end
+
 local function copy(value)
   if type(value) ~= "table" then
     return value

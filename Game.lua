@@ -63,12 +63,33 @@ end
 local MYTHIC_KEYSTONE = 8
 local MYTHIC_DUNGEON = 23
 
+-- How sets name this character: "Name-Realm", or "Name Surname" on WoW Forever, which has surnames instead of realms.
+function Game.CharacterName()
+  local name, surname = UnitName("player")
+  local realm = GetRealmName()
+  if realm and realm ~= "" then
+    return name .. "-" .. realm
+  end
+  if surname and surname ~= "" then
+    return name .. " " .. surname
+  end
+  return name
+end
+
+-- The name version 1 saved for this character on WoW Forever ("Name-"), when it differs from the current one.
+function Game.LegacyCharacterName()
+  local legacy = UnitName("player") .. "-" .. (GetRealmName() or "")
+  if legacy ~= Game.CharacterName() then
+    return legacy
+  end
+end
+
 function Game.Context()
   local _, class = UnitClass("player")
   local maxLevel = Game.MaxLevel()
   local _, instance, difficulty = GetInstanceInfo()
   return {
-    character = UnitName("player") .. "-" .. GetRealmName(),
+    character = Game.CharacterName(),
     class = class,
     faction = UnitFactionGroup("player"),
     level = UnitLevel("player"),

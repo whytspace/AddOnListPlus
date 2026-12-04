@@ -132,4 +132,15 @@ describe("Sets", function()
     assert.are.same({ nil, "missing" }, { Sets.FindByName(db, nil) })
     assert.are.same({ nil, "ambiguous" }, { Sets.FindByName(db, "Raid") })
   end)
+
+  it("renames a character in the saved characters and every set's conditions", function()
+    db.characters["Lestor-"] = "DRUID"
+    local raid = Sets.Create(db, "Raid")
+    raid.conditions.character = { ["Lestor-"] = true, ["Zala-"] = true }
+    local solo = Sets.Create(db, "Solo")
+    Sets.RenameCharacter(db, "Lestor-", "Lestor Gilhorn")
+    assert.are.same({ ["Lestor Gilhorn"] = "DRUID" }, db.characters)
+    assert.are.same({ ["Lestor Gilhorn"] = true, ["Zala-"] = true }, raid.conditions.character)
+    assert.is_nil(solo.conditions.character)
+  end)
 end)

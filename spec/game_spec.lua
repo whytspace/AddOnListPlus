@@ -2,7 +2,7 @@ local addon = require("spec.helpers.addon")
 
 -- Game.lua against a fake client: installed add-ons as { name, deps, lod, enabled }.
 describe("Game", function()
-  local ns, installed, calls, instance
+  local ns, installed, calls, instance, player
 
   local function find(name)
     for _, entry in ipairs(installed) do
@@ -21,15 +21,16 @@ describe("Game", function()
     }
     calls = {}
     instance = { "Dalaran", "none", 0 }
+    player = { name = "Babyface", realm = "Dalaran" }
     ns = addon.load({
       UnitGUID = function()
         return "Player-1-0001"
       end,
       UnitName = function()
-        return "Babyface"
+        return player.name, player.surname
       end,
       GetRealmName = function()
-        return "Dalaran"
+        return player.realm
       end,
       UnitClass = function()
         return "Druid", "DRUID"
@@ -118,5 +119,15 @@ describe("Game", function()
     end
     instance = { "Liberation of Undermine", "raid", 23 }
     assert.is_false(ns.Game.Context().mythic)
+  end)
+
+  it("names a WoW Forever character by name and surname, as it has no realm", function()
+    player = { name = "Lestor", surname = "Gilhorn", realm = "" }
+    assert.are.equal("Lestor Gilhorn", ns.Game.Context().character)
+    assert.are.equal("Lestor-", ns.Game.LegacyCharacterName())
+  end)
+
+  it("has no legacy name where characters are named by realm", function()
+    assert.is_nil(ns.Game.LegacyCharacterName())
   end)
 end)

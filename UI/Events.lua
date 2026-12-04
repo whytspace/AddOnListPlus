@@ -119,6 +119,10 @@ local function onLogin()
   runtime.catalog = catalog
   runtime.running = ns.Game.Enabled(catalog)
   local ctx = ns.Game.Context()
+  local legacy = ns.Game.LegacyCharacterName()
+  if legacy then
+    ns.Sets.RenameCharacter(ns.db, legacy, ctx.character)
+  end
   ns.db.characters[ctx.character] = ctx.class
   if ns.Sets.IsSetUp(ns.db) then
     local added = ns.Sets.AddNew(ns.db, catalog.names)
