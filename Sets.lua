@@ -46,6 +46,24 @@ function Sets.Find(db, id)
   end
 end
 
+-- The set named `name`, ignoring case and surrounding spaces. Otherwise nil and "missing" or "ambiguous".
+function Sets.FindByName(db, name)
+  local wanted = type(name) == "string" and name:match("^%s*(.-)%s*$"):lower() or ""
+  local found
+  for _, set in ipairs(db.sets) do
+    if set.name:lower() == wanted then
+      if found then
+        return nil, "ambiguous"
+      end
+      found = set
+    end
+  end
+  if not found then
+    return nil, "missing"
+  end
+  return found
+end
+
 function Sets.Create(db, name)
   local set = newSet(db, name)
   db.sets[#db.sets + 1] = set

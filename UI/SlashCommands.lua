@@ -2,7 +2,7 @@ local ADDON_NAME, ns = ...
 
 local L = ns.L
 
--- /alp opens the AddOn List, /alp sync checks the sets now, /alp why explains them.
+-- /alp opens the AddOn List, /alp sync checks the sets now, /alp why explains them, /alp on|off|toggle switches a set.
 SLASH_ADDONLISTPLUS1 = "/alp"
 SLASH_ADDONLISTPLUS2 = "/addonlistplus"
 
@@ -49,9 +49,32 @@ local function why()
   end
 end
 
+local SWITCHES = {
+  on = AddOnListPlus.EnableSet,
+  off = AddOnListPlus.DisableSet,
+  toggle = AddOnListPlus.ToggleSet,
+}
+
+-- Switches the set named `name`, then checks the sets so a needed reload is offered right away.
+local function switch(verb, name)
+  local result, problem = SWITCHES[verb](name)
+  if result == nil then
+    ns.Print(problem)
+    return
+  end
+  local set = ns.Sets.FindByName(ns.db, name)
+  ns.Print(string.format(set.disabled and L["%s is off."] or L["%s is on."], set.name))
+  ns.Events.Check(true)
+end
+
 SlashCmdList.ADDONLISTPLUS = function(message)
-  local command = strtrim(message or ""):lower()
-  if command == "sync" then
+  local trimmed = strtrim(message or "")
+  local command = trimmed:lower()
+  local verb, name = trimmed:match("^(%S+)%s+(.+)$")
+  verb = verb and verb:lower()
+  if verb and SWITCHES[verb] then
+    switch(verb, name)
+  elseif command == "sync" then
     ns.Events.Check(true)
   elseif command == "why" then
     why()
@@ -65,6 +88,8 @@ SlashCmdList.ADDONLISTPLUS = function(message)
   elseif command == "" then
     toggleList()
   else
-    ns.Print(L["/alp opens the AddOn List, /alp sync checks your sets now, /alp why shows which sets apply."])
+    ns.Print(
+      L["/alp opens the AddOn List, /alp sync checks your sets now, /alp why shows which sets apply, /alp on|off|toggle <set> switches a set."]
+    )
   end
 end

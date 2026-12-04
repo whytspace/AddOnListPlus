@@ -41,8 +41,20 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 - `/alp` öffnet die AddOn-Liste.
 - `/alp sync` prüft deine Sets sofort.
 - `/alp why` zeigt, welche Sets gelten und warum die anderen nicht.
+- `/alp on <Set>`, `/alp off <Set>` und `/alp toggle <Set>` schalten ein Set ein oder aus und bieten das Neuladen an, z. B. in einem Makro.
 
-Andere Addons können die API in [`UI/API.lua`](UI/API.lua) nutzen.
+Makros und andere Addons können über die API in [`UI/API.lua`](UI/API.lua) Sets auflisten, anlegen, umbenennen, löschen und schalten und ihre Addons ändern, z. B. `/run AddOnListPlus.AddAddOn("Raid", "DBM-Core")`.
+
+## Makros
+
+Ein Makro, das das Set „Solo“ ein- oder ausschaltet und sofort neu lädt:
+
+```
+/alp toggle Solo
+/run C_AddOns.SaveAddOns() ReloadUI()
+```
+
+Mit `/alp on Solo` oder `/alp off Solo` schaltet es das Set immer in dieselbe Richtung.
 
 ## Installation
 
