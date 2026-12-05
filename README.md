@@ -39,22 +39,23 @@ Everything happens in the game's own window and looks like it belongs there. No 
 ## Commands
 
 - `/alp` opens the AddOn List.
-- `/alp sync` checks your sets now.
-- `/alp why` shows which sets apply and why the others don't.
-- `/alp on <set>`, `/alp off <set>` and `/alp toggle <set>` switch a set on or off and offer the reload, e.g. in a macro.
+- `/alp sync` checks your sets right away, instead of waiting for the next login or zone change.
+- `/alp why` lists which sets apply to this character and why the others don't. Handy when an add-on doesn't load and you can't tell why.
+- `/alp on <set>` and `/alp off <set>` switch a set on or off. A switched-off set never applies.
+- `/alp toggle <set>` switches a set on if it's off, and off if it's on.
 
-Macros and other add-ons can list, create, rename, delete and switch sets and change their add-ons through the API in [`UI/API.lua`](UI/API.lua), e.g. `/run AddOnListPlus.AddAddOn("Raid", "DBM-Core")`.
+## Switching sets on and off
 
-## Macros
-
-A macro that switches the set "Solo" on or off and reloads right away:
+Need some add-ons only now and then, like for streaming? Put them in a set and switch it with a macro:
 
 ```
-/alp toggle Solo
-/run C_AddOns.SaveAddOns() ReloadUI()
+/alp toggle Streaming
+/reload
 ```
 
-Use `/alp on Solo` or `/alp off Solo` instead to always switch it the same way.
+## For add-on authors
+
+Sets can be read and changed through the API in [`UI/API.lua`](UI/API.lua).
 
 ## Install
 
