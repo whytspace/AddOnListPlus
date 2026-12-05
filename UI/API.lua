@@ -45,7 +45,7 @@ local function freeName(name, except)
   return trimmed
 end
 
--- Runs `change` on the saved sets, then applies them to this character like an edit in the sets panel.
+-- Runs `change` on the saved sets, then applies them to this character and saves that, so a plain /reload keeps it.
 local function edit(change)
   if not runtime.catalog then
     return nil, L["sets can only change once you're in the world."]
@@ -59,6 +59,7 @@ local function edit(change)
     return nil, problem
   end
   ns.AddonListUI.ApplyEdits()
+  C_AddOns.SaveAddOns()
   return result
 end
 
