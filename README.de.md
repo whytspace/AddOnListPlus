@@ -14,8 +14,6 @@ Vor allem eines: **Addons über alle Charaktere hinweg im Griff behalten.** Im S
 
 Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre es schon immer da gewesen. Keine zusätzlichen Fenster, nichts Neues zu lernen.
 
-> ⚠️ **Frühe Version:** Fehler bitte auf [GitHub](https://github.com/whytspace/AddOnListPlus/issues) melden.
-
 ![Die Bedingungen eines Sets in der AddOn-Liste](docs/images/conditions.png)
 
 ## Funktionen
@@ -65,6 +63,10 @@ Sets lassen sich über die API in [`UI/API.lua`](UI/API.lua) lesen und ändern.
 ## Dank und Inspiration
 
 Jahrelang habe ich meine Addons im Spiel mit [Addon Control Panel](https://www.curseforge.com/wow/addons/acp) verwaltet, und genau das hat AddOn List+ inspiriert. Nach etlichen Wechseln bei den Betreuern war es Zeit für einen Neuanfang, der auf der AddOn-Liste des Spiels aufbaut. AddOn List+ ist von Grund auf neu geschrieben und übernimmt keinen Code aus ACP.
+
+## Feedback
+
+Fehler gefunden oder eine Idee für eine neue Funktion? Schreib's uns auf [GitHub](https://github.com/whytspace/AddOnListPlus/issues).
 
 ## Lizenz
 

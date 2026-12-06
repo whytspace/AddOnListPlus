@@ -14,8 +14,6 @@ The biggest one: **keeping add-ons in sync across characters**. The game gives e
 
 Everything happens in the game's own window and looks like it belongs there. No extra windows, no new interface to learn.
 
-> ⚠️ **Early version:** please report bugs on [GitHub](https://github.com/whytspace/AddOnListPlus/issues).
-
 ![A set's conditions in the AddOn List](docs/images/conditions.png)
 
 ## Features
@@ -65,6 +63,10 @@ Sets can be read and changed through the API in [`UI/API.lua`](UI/API.lua).
 ## Thanks and inspiration
 
 For many years, [Addon Control Panel](https://www.curseforge.com/wow/addons/acp) was how I managed add-ons in game, and it inspired AddOn List+. After passing through many maintainers, it felt time for a fresh start that builds on the game's own AddOn List. AddOn List+ is written from scratch and uses none of its code.
+
+## Feedback
+
+Found a bug or have an idea for a new feature? Let us know on [GitHub](https://github.com/whytspace/AddOnListPlus/issues).
 
 ## License
 
