@@ -174,6 +174,8 @@ end
 handlers.GUILD_RANKS_UPDATE = handlers.PLAYER_GUILD_UPDATE
 handlers.INITIAL_CLUBS_LOADED = handlers.PLAYER_GUILD_UPDATE
 handlers.GUILDTABARD_UPDATE = handlers.PLAYER_GUILD_UPDATE
+-- Professions load after login, and can be learned or dropped.
+handlers.SKILL_LINES_CHANGED = Events.ScheduleCheck
 
 function handlers.PLAYER_REGEN_ENABLED()
   if runtime.pending then

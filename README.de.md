@@ -18,7 +18,7 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 
 ## Funktionen
 
-- **Sets** links neben der Liste. Ein Set lässt sich auf bestimmte Charaktere, Klassen, eine Fraktion, Gilden oder nur einige ihrer Ränge, einen Stufenbereich oder einen Ort beschränken, etwa Schlachtzüge, Mythisch+ oder Tiefen. Gelten mehrere Sets, werden sie zusammengelegt.
+- **Sets** links neben der Liste. Ein Set lässt sich auf bestimmte Charaktere, Klassen, eine Fraktion, Berufe, Gilden oder nur einige ihrer Ränge, einen Stufenbereich oder einen Ort beschränken, etwa Schlachtzüge, Mythisch+ oder Tiefen. Gelten mehrere Sets, werden sie zusammengelegt.
 - **Neu laden, wenn nötig:** Passen die geladenen Addons nach dem Einloggen oder einem Zonenwechsel nicht zu deinen Sets, fragt AddOn List+ nach.
 - **Neue Addons** landen automatisch in deinem Default-Set.
 - **Abhängigkeiten:** Aktivierst du ein Addon, kommen die Addons, die es braucht, gleich mit. Seine Module bleiben, wie du sie eingestellt hast; per Rechtsklick auf das Addon schaltest du es samt Modulen.

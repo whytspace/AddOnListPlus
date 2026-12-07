@@ -3,8 +3,8 @@ local ADDON_NAME, ns = ...
 -- A set applies when every condition type it uses matches. Most types are a list of values (any one matches); the
 -- level is a range { min, max }, where min "max" means max level and a missing bound means no limit. A guild is
 -- true for the whole guild or a list of rank names; NO_GUILD stands for characters in no guild.
--- The context (`ctx`) is the player's current state: { character, class, faction, guild, guildRank, level, maxLevel,
--- instance, mythic, delve }.
+-- The context (`ctx`) is the player's current state: { character, class, faction, guild, guildRank, professions,
+-- level, maxLevel, instance, mythic, delve }, where professions is a set of skill line ids.
 local Conditions = {}
 ns.Conditions = Conditions
 
@@ -48,18 +48,32 @@ local function inGuild(values, ctx)
   return entry == true or (type(entry) == "table" and entry[ctx.guildRank] == true)
 end
 
+-- Professions as skill line ids: the profession itself ("Engineering"), not one expansion's line of it.
+Conditions.PROFESSIONS = { 171, 164, 333, 202, 182, 773, 755, 165, 186, 393, 197, 185, 356, 794, 129 }
+
+-- A character has several professions; any ticked one matches.
+local function hasProfession(values, ctx)
+  for id in pairs(ctx.professions) do
+    if values[id] then
+      return true
+    end
+  end
+  return false
+end
+
 -- In check order.
 Conditions.TYPES = {
   { key = "character", matches = oneOf("character") },
   { key = "class", matches = oneOf("class") },
   { key = "faction", matches = oneOf("faction") },
   { key = "guild", matches = inGuild },
+  { key = "profession", matches = hasProfession },
   { key = "level", matches = inLevelRange },
   { key = "instance", matches = inLocation },
 }
 
 -- Condition types that change during a session; the others are fixed for a character at login.
-Conditions.DYNAMIC = { guild = true, level = true, instance = true }
+Conditions.DYNAMIC = { guild = true, profession = true, level = true, instance = true }
 
 local function isSet(values)
   return type(values) == "table" and next(values) ~= nil

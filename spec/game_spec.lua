@@ -52,6 +52,12 @@ describe("Game", function()
           return unpack(player.guild)
         end
       end,
+      GetProfessions = function()
+        return unpack(player.professions or {}, 1, 6)
+      end,
+      GetProfessionInfo = function(index)
+        return "Profession", 0, 1, 100, 0, 0, index * 10
+      end,
       IsInGuild = function()
         return player.guild ~= nil
       end,
@@ -118,6 +124,7 @@ describe("Game", function()
       character = "Babyface-Dalaran",
       class = "DRUID",
       faction = "Horde",
+      professions = {},
       level = 80,
       maxLevel = true,
       instance = "none",
@@ -146,6 +153,11 @@ describe("Game", function()
       },
     }
     assert.are.same({ style = 131, r = 1, g = 0.5, b = 0 }, ns.Game.GuildEmblem())
+  end)
+
+  it("reads every profession slot, past the unlearned ones", function()
+    player.professions = { 17, nil, nil, 35, 18, 12 }
+    assert.are.same({ [170] = true, [350] = true, [180] = true, [120] = true }, ns.Game.Professions())
   end)
 
   it("waits for a guild the game hasn't loaded yet", function()

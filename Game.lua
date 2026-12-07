@@ -116,6 +116,23 @@ function Game.GuildRanks()
   return ranks
 end
 
+-- GetProfessions answers in fixed slots (two main professions, Archaeology, Fishing, Cooking, and First Aid on
+-- Classic) and leaves the unlearned ones nil, so it is read by slot.
+local PROFESSION_SLOTS = 6
+
+-- Skill line ids of the player's professions (id -> true); GetProfessionInfo's 7th return.
+function Game.Professions()
+  local professions = {}
+  local slots = { GetProfessions() }
+  for slot = 1, PROFESSION_SLOTS do
+    local index = slots[slot]
+    if index then
+      professions[select(7, GetProfessionInfo(index))] = true
+    end
+  end
+  return professions
+end
+
 function Game.Context()
   local _, class = UnitClass("player")
   local maxLevel = Game.MaxLevel()
@@ -127,6 +144,7 @@ function Game.Context()
     faction = UnitFactionGroup("player"),
     guild = guild,
     guildRank = guildRank,
+    professions = Game.Professions(),
     level = UnitLevel("player"),
     maxLevel = maxLevel ~= nil and UnitLevel("player") >= maxLevel,
     instance = instance or "none",

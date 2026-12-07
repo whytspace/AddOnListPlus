@@ -27,6 +27,8 @@ globals = {
 
 read_globals = {
   "UIParent",
+  "WOW_PROJECT_ID",
+  "WOW_PROJECT_MAINLINE",
   "UISpecialFrames",
   "tinsert",
   "C_CVar",
@@ -53,6 +55,7 @@ read_globals = {
   "C_CreatureInfo",
   "C_PartyInfo",
   "C_Texture",
+  "C_TradeSkillUI",
   "C_Timer",
   "CANCEL",
   "CLASS_SORT_ORDER",
@@ -78,6 +81,8 @@ read_globals = {
   "GetClassAtlas",
   "GetFileIDFromPath",
   "GetGuildInfo",
+  "GetProfessionInfo",
+  "GetProfessions",
   "GetInstanceInfo",
   "GetLocale",
   "GetMaxLevelForPlayerExpansion",

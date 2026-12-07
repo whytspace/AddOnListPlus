@@ -18,7 +18,7 @@ Everything happens in the game's own window and looks like it belongs there. No 
 
 ## Features
 
-- **Sets** on the left side of the list. A set can be limited to characters, classes, a faction, guilds or just some of their ranks, a level range or a location such as raids, Mythic+ dungeons or Delves. All sets that apply are combined.
+- **Sets** on the left side of the list. A set can be limited to characters, classes, a faction, professions, guilds or just some of their ranks, a level range or a location such as raids, Mythic+ dungeons or Delves. All sets that apply are combined.
 - **Reload prompt** after login or a zone change, when your loaded add-ons don't match your sets.
 - **New add-ons** go into your Default set automatically.
 - **Dependencies:** enabling an add-on also enables the add-ons it needs. Its modules stay as you set them; right-click an add-on to switch it together with its modules.

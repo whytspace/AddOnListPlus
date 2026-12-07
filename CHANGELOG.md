@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **[New]** Sets can be limited to professions.
 - **[Fix]** The Guilds count in the conditions menu no longer goes missing when a guild and "No guild" are both ticked.
 
 ## v3 - 2026-12-07

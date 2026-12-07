@@ -99,6 +99,58 @@ local function guildLabel(id)
   return guildIcon(id) .. guildName(id)
 end
 
+-- Classic Era answers most professions with the placeholder icon; these files stand in for it there.
+-- File id of Interface\\Icons\\Temp.
+local PLACEHOLDER_ICON = 136235
+local PROFESSION_ICONS = {
+  [171] = "Trade_Alchemy",
+  [164] = "Trade_BlackSmithing",
+  [333] = "Trade_Engraving",
+  [202] = "Trade_Engineering",
+  [182] = "Trade_Herbalism",
+  [165] = "Trade_LeatherWorking",
+  [186] = "Trade_Mining",
+  [393] = "INV_Misc_Pelt_Wolf_01",
+  [197] = "Trade_Tailoring",
+  [185] = "INV_Misc_Food_15",
+  [356] = "Trade_Fishing",
+  [129] = "Spell_Holy_SealOfSacrifice",
+}
+
+local function professionIcon(id, size)
+  size = size or MENU_ICON
+  local texture = C_TradeSkillUI.GetTradeSkillTexture(id)
+  if texture == PLACEHOLDER_ICON and PROFESSION_ICONS[id] then
+    texture = "Interface\\Icons\\" .. PROFESSION_ICONS[id]
+  end
+  return ("|T%s:%d:%d|t "):format(texture, size, size)
+end
+
+local function professionLabel(id)
+  return professionIcon(id) .. C_TradeSkillUI.GetTradeSkillDisplayName(id)
+end
+
+-- The professions of retail and WoW Forever (project 18), which still know the others. Classic has no icon for
+-- the professions it lacks, such as Jewelcrafting on Classic Era.
+local CLIENT_PROFESSIONS = {
+  [WOW_PROJECT_MAINLINE] = { 171, 164, 333, 202, 182, 773, 755, 165, 186, 393, 197, 185, 356, 794 },
+  [18] = { 171, 164, 333, 202, 182, 165, 186, 393, 197, 129, 185, 356 },
+}
+
+-- Professions this client has, sorted by name in the client's language.
+local function professions()
+  local list = {}
+  for _, id in ipairs(CLIENT_PROFESSIONS[WOW_PROJECT_ID] or ns.Conditions.PROFESSIONS) do
+    if C_TradeSkillUI.GetTradeSkillTexture(id) then
+      list[#list + 1] = id
+    end
+  end
+  table.sort(list, function(a, b)
+    return C_TradeSkillUI.GetTradeSkillDisplayName(a):lower() < C_TradeSkillUI.GetTradeSkillDisplayName(b):lower()
+  end)
+  return list
+end
+
 local function crest(faction, size)
   return fileIcon("Interface\\TargetingFrame\\UI-PVP-" .. faction, 40, size)
 end
@@ -184,6 +236,7 @@ local function conditionTitles()
     class = L["Classes"],
     faction = L["Faction"],
     guild = L["Guilds"],
+    profession = L["Professions"],
     level = L["Level"],
     instance = L["Location"],
   }
@@ -242,6 +295,14 @@ local function describeConditions(set)
         names[#names + 1] = guildLabel(guild) .. ranks
       end
       lines[#lines + 1] = titles.guild .. ": " .. table.concat(names, ", ")
+    elseif values and key == "profession" then
+      local names = {}
+      for _, id in ipairs(professions()) do
+        if values[id] then
+          names[#names + 1] = professionLabel(id)
+        end
+      end
+      lines[#lines + 1] = titles.profession .. ": " .. table.concat(names, ", ")
     elseif values then
       local names = {}
       for _, value in ipairs(ns.SortedKeys(values)) do
@@ -400,6 +461,11 @@ local function buildConditionsMenu(root, set)
       end
     end,
     -- "No guild", then every guild a character has logged in with, alphabetically.
+    profession = function(menu)
+      for _, id in ipairs(professions()) do
+        conditionCheckbox(menu, set, "profession", id, professionLabel(id))
+      end
+    end,
     guild = function(menu)
       conditionCheckbox(menu, set, "guild", ns.Conditions.NO_GUILD, L["No guild"])
       if next(ns.db.guilds) == nil then
@@ -555,6 +621,13 @@ local function summary(set)
       for _, class in ipairs(classes()) do
         if conditions.class and conditions.class[class[1]] then
           add(atlasIcon(GetClassAtlas and GetClassAtlas(class[1]), SUMMARY_ICON), class[2])
+        end
+      end
+    end,
+    profession = function()
+      for _, id in ipairs(professions()) do
+        if conditions.profession and conditions.profession[id] then
+          add(professionIcon(id, SUMMARY_ICON), C_TradeSkillUI.GetTradeSkillDisplayName(id))
         end
       end
     end,
