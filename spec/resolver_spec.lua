@@ -108,9 +108,9 @@ describe("Resolver", function()
       { "AddOnListPlus" },
       { "Bagnon", deps = { "BagBrother" } },
       { "BagBrother" },
-      { "Bagnon_Config", deps = { "Bagnon" }, lod = true },
+      { "Bagnon_Config", deps = { "Bagnon" } },
       { "DBM-Core" },
-      { "DBM-Raids", deps = { "DBM-Core" }, lod = true },
+      { "DBM-Raids", deps = { "DBM-Core" } },
       { "WeakAuras" },
       { "Lonely", deps = { "Missing" } },
     })
@@ -137,13 +137,11 @@ describe("Resolver", function()
     assert.are.same({ db.sets[1] }, reasons.Bagnon.sets)
   end)
 
-  it("ticks required add-ons and load-on-demand children along with an add-on", function()
-    assert.are.same({ "Bagnon", "BagBrother", "Bagnon_Config" }, ns.Resolver.Related(catalog, "Bagnon"))
-    assert.are.same({ "DBM-Core", "DBM-Raids" }, ns.Resolver.Related(catalog, "DBM-Core"))
+  it("ticks required add-ons along with an add-on, but not the add-ons that require it", function()
+    assert.are.same({ "Bagnon", "BagBrother" }, ns.Resolver.Related(catalog, "Bagnon"))
+    assert.are.same({ "DBM-Core" }, ns.Resolver.Related(catalog, "DBM-Core"))
     assert.are.same({ "DBM-Raids", "DBM-Core" }, ns.Resolver.Related(catalog, "DBM-Raids"))
     assert.are.same({ "Lonely" }, ns.Resolver.Related(catalog, "Lonely"))
-    assert.are.same({ "Bagnon_Config" }, ns.Resolver.Children(catalog, "Bagnon"))
-    assert.are.same({}, ns.Resolver.Children(catalog, "WeakAuras"))
   end)
 
   it("matches the running add-ons right after seeding, with load-on-demand modules turned off", function()
@@ -158,10 +156,8 @@ describe("Resolver", function()
     local cycle = addon.catalog({
       { "A", deps = { "B" } },
       { "B", deps = { "A" } },
-      { "A_Options", deps = { "A" }, lod = true },
-      { "B_Options", deps = { "A_Options" }, lod = true },
     })
-    assert.are.same({ "A", "B", "A_Options", "B_Options" }, ns.Resolver.Related(cycle, "A"))
+    assert.are.same({ "A", "B" }, ns.Resolver.Related(cycle, "A"))
   end)
 
   it("lists every set that includes an add-on", function()

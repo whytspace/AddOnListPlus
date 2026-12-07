@@ -2,8 +2,8 @@ local ADDON_NAME, ns = ...
 
 -- The add-ons a character should have enabled are exactly those in the sets that apply. Dependencies are resolved
 -- when an add-on is ticked, so a set always lists everything it needs.
--- `catalog` is { names = { ... }, byName = { [name] = { index, title, group, deps = { ... }, lod = bool } } } of
--- installed add-ons.
+-- `catalog` is { names = { ... }, byName = { [name] = { index, title, group, deps = { ... } } } } of installed
+-- add-ons.
 local Resolver = {}
 ns.Resolver = Resolver
 
@@ -37,31 +37,7 @@ function Resolver.Target(db, ctx, catalog, selfName)
   return target, reasons
 end
 
--- Load-on-demand add-ons that require `name`, and theirs in turn, such as option panels and boss modules.
-function Resolver.Children(catalog, name)
-  local found, list = { [name] = true }, {}
-  local changed = true
-  while changed do
-    changed = false
-    for _, other in ipairs(catalog.names) do
-      local info = catalog.byName[other]
-      if not found[other] and info.lod then
-        for _, dep in ipairs(info.deps) do
-          if found[dep] then
-            found[other] = true
-            list[#list + 1] = other
-            changed = true
-            break
-          end
-        end
-      end
-    end
-  end
-  return list
-end
-
--- What ticking `name` adds to a set: the add-on, the add-ons it requires (recursively) and its load-on-demand
--- children.
+-- What ticking `name` adds to a set: the add-on and the add-ons it requires (recursively).
 function Resolver.Related(catalog, name)
   local found, list = {}, {}
   local function add(addon)
@@ -76,8 +52,5 @@ function Resolver.Related(catalog, name)
     end
   end
   add(name)
-  for _, child in ipairs(Resolver.Children(catalog, name)) do
-    add(child)
-  end
   return list
 end

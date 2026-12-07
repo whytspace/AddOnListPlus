@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **[Change]** Ticking or unticking an add-on no longer switches its load-on-demand modules too.
+- **[Fix]** The right-click menu's group and reset entries no longer bypass your sets: they edit the selected set.
+
 ## v2 - 2026-12-05
 
 - **[New]** `/alp on`, `/alp off` and `/alp toggle` switch a set from chat or a macro.

@@ -34,7 +34,7 @@ Use the AddOns folder of the WoW Forever and Classic clients the same way.
 The add-on extends Blizzard's `AddonList` instead of replacing it:
 
 - `hooksecurefunc("AddonList_InitAddon")` restyles each row after Blizzard draws it: checkbox state for the selected set, the performance bar, and Blizzard's status text moved left of the bar.
-- The row checkboxes' `OnClick` and the Enable All and Disable All buttons edit the selected set. After each edit the sets are applied to this character's enabled add-ons, so Blizzard's own reload detection, Okay and Cancel keep working.
+- The row checkboxes' `OnClick`, the rows' `SetEnabledAll` (behind the context menu's group and reset entries) and the Enable All and Disable All buttons edit the selected set. After each edit the sets are applied to this character's enabled add-ons, so Blizzard's own reload detection, Okay and Cancel keep working.
 - Edits to sets are dropped unless the list closes through Okay (`OkayButton` `PreClick`), like Blizzard drops checkbox changes on Cancel.
 - The game menu rebuilds its buttons each time it opens; a hook on `GameMenuFrame:InitButtons` renames the AddOns button.
 

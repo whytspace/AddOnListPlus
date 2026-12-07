@@ -34,12 +34,12 @@ function M.load(globals)
   return ns, env
 end
 
--- A catalog from { name = { deps = {...}, lod = bool } } entries, in the given order.
+-- A catalog from { name, deps = {...} } entries, in the given order.
 function M.catalog(entries)
   local catalog = { names = {}, byName = {} }
   for _, entry in ipairs(entries) do
     catalog.names[#catalog.names + 1] = entry[1]
-    catalog.byName[entry[1]] = { deps = entry.deps or {}, lod = entry.lod or false }
+    catalog.byName[entry[1]] = { deps = entry.deps or {} }
   end
   return catalog
 end

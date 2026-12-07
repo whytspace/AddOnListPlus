@@ -1,6 +1,6 @@
 local addon = require("spec.helpers.addon")
 
--- Game.lua against a fake client: installed add-ons as { name, deps, lod, enabled }.
+-- Game.lua against a fake client: installed add-ons as { name, deps, enabled }.
 describe("Game", function()
   local ns, installed, calls, instance, player
 
@@ -16,7 +16,7 @@ describe("Game", function()
     installed = {
       { name = "Bagnon", deps = { "BagBrother", "", 7 }, enabled = true },
       { name = "BagBrother", enabled = false },
-      { name = "Bagnon_Config", deps = { "Bagnon" }, lod = true, enabled = false },
+      { name = "Bagnon_Config", deps = { "Bagnon" }, enabled = false },
       { name = "Blizzard_AuctionHouseUI", enabled = true },
     }
     calls = {}
@@ -63,9 +63,6 @@ describe("Game", function()
         GetAddOnDependencies = function(index)
           return unpack(installed[index].deps or {})
         end,
-        IsAddOnLoadOnDemand = function(index)
-          return installed[index].lod
-        end,
         GetAddOnEnableState = function(name)
           return find(name).enabled and 2 or 0
         end,
@@ -82,8 +79,7 @@ describe("Game", function()
   it("reads installed add-ons without Blizzard's own, keeping only named dependencies", function()
     local catalog = ns.Game.Catalog()
     assert.are.same({ "Bagnon", "BagBrother", "Bagnon_Config" }, catalog.names)
-    assert.are.same({ index = 1, title = "Bagnon title", deps = { "BagBrother" }, lod = false }, catalog.byName.Bagnon)
-    assert.is_true(catalog.byName.Bagnon_Config.lod)
+    assert.are.same({ index = 1, title = "Bagnon title", deps = { "BagBrother" } }, catalog.byName.Bagnon)
   end)
 
   it("lists the add-ons this character has enabled", function()

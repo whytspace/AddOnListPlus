@@ -8,8 +8,8 @@ function Game.Character()
   return UnitGUID("player")
 end
 
--- Installed add-ons with their index, title, Group metadata, required add-ons and load-on-demand flag. Blizzard's
--- own add-ons are left out.
+-- Installed add-ons with their index, title, Group metadata, and required add-ons. Blizzard's own add-ons are left
+-- out.
 function Game.Catalog()
   local catalog = { names = {}, byName = {} }
   for index = 1, C_AddOns.GetNumAddOns() do
@@ -27,7 +27,6 @@ function Game.Catalog()
         title = C_AddOns.GetAddOnTitle(index),
         group = C_AddOns.GetAddOnMetadata(index, "Group"),
         deps = deps,
-        lod = C_AddOns.IsAddOnLoadOnDemand(index) and true or false,
       }
     end
   end

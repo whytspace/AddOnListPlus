@@ -40,6 +40,7 @@ read_globals = {
   "AddonList_EnableAll",
   "AddonList_InitAddon",
   "AddonList_Update",
+  "AddonListNodeMixin",
   "AddonTooltip",
   "AddonTooltip_Update",
   "ButtonFrameTemplate_ShowPortrait",

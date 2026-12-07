@@ -79,7 +79,17 @@ local function updateCheckbox(entry, name)
   checked:SetDesaturated(true)
 end
 
--- Ticking also ticks what the add-on requires and its load-on-demand parts; unticking unticks those parts.
+-- Including an add-on also includes what it requires; excluding it leaves the rest of the set alone.
+local function setIncluded(set, name, included)
+  if included then
+    for _, related in ipairs(ns.Resolver.Related(runtime.catalog, name)) do
+      ns.Sets.SetAddOn(set, related, true)
+    end
+  else
+    ns.Sets.SetAddOn(set, name, false)
+  end
+end
+
 -- Before setup the checkboxes work like Blizzard's.
 local function onCheckboxClick(checkbox)
   local entry = checkbox:GetParent()
@@ -89,25 +99,40 @@ local function onCheckboxClick(checkbox)
   end
   local name = C_AddOns.GetAddOnName(entry:GetID())
   local set = AddonListUI.SelectedSet()
-  -- Shift-click moves the add-on (with its parts) into the selected set and out of all others.
+  -- Shift-click moves the add-on into the selected set and out of all others.
   if IsShiftKeyDown() then
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-    local parts = ns.Resolver.Children(runtime.catalog, name)
-    table.insert(parts, 1, name)
-    ns.Sets.Move(ns.db, set, ns.Resolver.Related(runtime.catalog, name), parts)
+    ns.Sets.Move(ns.db, set, ns.Resolver.Related(runtime.catalog, name), { name })
     AddonListUI.ApplyEdits()
     return
   end
   local include = not set.addons[name]
   PlaySound(include and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-  if include then
-    for _, related in ipairs(ns.Resolver.Related(runtime.catalog, name)) do
-      ns.Sets.SetAddOn(set, related, true)
-    end
-  else
-    ns.Sets.SetAddOn(set, name, false)
-    for _, child in ipairs(ns.Resolver.Children(runtime.catalog, name)) do
-      ns.Sets.SetAddOn(set, child, false)
+  setIncluded(set, name, include)
+  AddonListUI.ApplyEdits()
+end
+
+-- Replaces Blizzard's SetEnabledAll on list rows, behind the context menu's group and reset entries: `enabled` true
+-- or false includes or excludes the row's add-on and its nested ones, nil resets them to their default state.
+local function setEnabledAll(row, enabled)
+  if not ns.Sets.IsSetUp(ns.db) then
+    AddonListNodeMixin.SetEnabledAll(row, enabled)
+    return
+  end
+  local set = AddonListUI.SelectedSet()
+  local nodes = { row.treeNode }
+  for _, child in ipairs(row.treeNode.nodes) do
+    nodes[#nodes + 1] = child
+  end
+  for _, node in ipairs(nodes) do
+    local index = node:GetData().addonIndex
+    local name = index and C_AddOns.GetAddOnName(index)
+    if name and runtime.catalog.byName[name] then
+      local included = enabled
+      if included == nil then
+        included = C_AddOns.IsAddOnDefaultEnabled(index)
+      end
+      setIncluded(set, name, included)
     end
   end
   AddonListUI.ApplyEdits()
@@ -513,6 +538,12 @@ function AddonListUI.Setup()
   hooksecurefunc("AddonList_Update", regroup)
   -- The search box calls the original AddonList_Update, which the hook above doesn't see.
   AddonList.SearchBox:HookScript("OnTextChanged", regroup)
+  -- Add-on and category rows alike: their context menus call SetEnabledAll.
+  ScrollUtil.AddAcquiredFrameCallback(AddonList.ScrollBox, function(_, row, _, new)
+    if new then
+      row.SetEnabledAll = setEnabledAll
+    end
+  end, AddonList)
   layoutControls()
 
   AddonList:HookScript("OnShow", function()
