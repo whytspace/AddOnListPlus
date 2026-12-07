@@ -47,6 +47,24 @@ describe("Game", function()
       GetInstanceInfo = function()
         return unpack(instance)
       end,
+      GetGuildInfo = function()
+        if player.guild then
+          return unpack(player.guild)
+        end
+      end,
+      IsInGuild = function()
+        return player.guild ~= nil
+      end,
+      C_Club = {
+        GetGuildClubId = function()
+          return player.clubId
+        end,
+      },
+      C_GuildInfo = {
+        GetGuildTabardInfo = function()
+          return player.tabard
+        end,
+      },
       C_AddOns = {
         GetNumAddOns = function()
           return #installed
@@ -106,6 +124,34 @@ describe("Game", function()
       mythic = false,
       delve = false,
     }, ctx)
+  end)
+
+  it("names the guild by its club id, with the player's rank", function()
+    player.guild = { "Raiders", "Raidtwink", 3, "Zuluhed" }
+    player.clubId = 116559792
+    local ctx = ns.Game.Context()
+    assert.are.equal(116559792, ctx.guild)
+    assert.are.equal("Raidtwink", ctx.guildRank)
+    assert.is_false(ns.Game.GuildPending())
+  end)
+
+  it("reads the guild emblem and its color, if the tabard has a design", function()
+    assert.is_nil(ns.Game.GuildEmblem())
+    player.tabard = {
+      emblemStyle = 131,
+      emblemColor = {
+        GetRGB = function()
+          return 1, 0.5, 0
+        end,
+      },
+    }
+    assert.are.same({ style = 131, r = 1, g = 0.5, b = 0 }, ns.Game.GuildEmblem())
+  end)
+
+  it("waits for a guild the game hasn't loaded yet", function()
+    player.guild = { "Raiders", "Raidtwink", 3 }
+    assert.is_nil(ns.Game.Context().guild)
+    assert.is_true(ns.Game.GuildPending())
   end)
 
   it("counts Mythic and Mythic Keystone dungeons as Mythic, Heroic not", function()

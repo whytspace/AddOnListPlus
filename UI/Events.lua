@@ -56,9 +56,18 @@ function Events.Setup(chosen)
   ns.AddonListUI.ApplyEdits()
 end
 
+-- Remembers the player's guild and its ranks for the conditions menu.
+local function rememberGuild()
+  local id, name = ns.Game.Guild()
+  if id then
+    ns.db.guilds[id] = { name = name, ranks = ns.Game.GuildRanks(), emblem = ns.Game.GuildEmblem() }
+  end
+end
+
 -- Compares sets and running add-ons and reports a mismatch. `explicit` (from /alp sync) always shows the result.
 function Events.Check(explicit)
-  if not runtime.catalog then
+  -- A guild that hasn't loaded yet checks again on PLAYER_GUILD_UPDATE or INITIAL_CLUBS_LOADED.
+  if not runtime.catalog or ns.Game.GuildPending() then
     return
   end
   if not ns.Sets.IsSetUp(ns.db) then
@@ -124,6 +133,7 @@ local function onLogin()
     ns.Sets.RenameCharacter(ns.db, legacy, ctx.character)
   end
   ns.db.characters[ctx.character] = ctx.class
+  rememberGuild()
   if ns.Sets.IsSetUp(ns.db) then
     local added = ns.Sets.AddNew(ns.db, catalog.names)
     if #added > 0 then
@@ -155,6 +165,15 @@ end
 handlers.PLAYER_ENTERING_WORLD = Events.ScheduleCheck
 handlers.ZONE_CHANGED_NEW_AREA = Events.ScheduleCheck
 handlers.PLAYER_LEVEL_UP = Events.ScheduleCheck
+
+-- Joining, leaving, a promotion, and renamed or reordered ranks.
+function handlers.PLAYER_GUILD_UPDATE()
+  rememberGuild()
+  Events.ScheduleCheck()
+end
+handlers.GUILD_RANKS_UPDATE = handlers.PLAYER_GUILD_UPDATE
+handlers.INITIAL_CLUBS_LOADED = handlers.PLAYER_GUILD_UPDATE
+handlers.GUILDTABARD_UPDATE = handlers.PLAYER_GUILD_UPDATE
 
 function handlers.PLAYER_REGEN_ENABLED()
   if runtime.pending then

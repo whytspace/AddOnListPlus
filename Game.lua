@@ -83,14 +83,50 @@ function Game.LegacyCharacterName()
   end
 end
 
+-- The player's guild as its club id (what sets store), name and the player's rank. Nil when not in a guild or
+-- while the game is still loading it.
+function Game.Guild()
+  local id = C_Club.GetGuildClubId()
+  local name, rank = GetGuildInfo("player")
+  if id and name then
+    return id, name, rank
+  end
+end
+
+-- Whether the player is in a guild the game hasn't loaded yet; the guild conditions can't be checked until it has.
+function Game.GuildPending()
+  return IsInGuild() and Game.Guild() == nil
+end
+
+-- The emblem on the player's guild tabard as { style, r, g, b }; nil without a tabard design.
+function Game.GuildEmblem()
+  local info = C_GuildInfo.GetGuildTabardInfo("player")
+  if info then
+    local r, g, b = info.emblemColor:GetRGB()
+    return { style = info.emblemStyle, r = r, g = g, b = b }
+  end
+end
+
+-- Rank names of the player's guild, highest first.
+function Game.GuildRanks()
+  local ranks = {}
+  for index = 1, GuildControlGetNumRanks() do
+    ranks[index] = GuildControlGetRankName(index)
+  end
+  return ranks
+end
+
 function Game.Context()
   local _, class = UnitClass("player")
   local maxLevel = Game.MaxLevel()
   local _, instance, difficulty = GetInstanceInfo()
+  local guild, _, guildRank = Game.Guild()
   return {
     character = Game.CharacterName(),
     class = class,
     faction = UnitFactionGroup("player"),
+    guild = guild,
+    guildRank = guildRank,
     level = UnitLevel("player"),
     maxLevel = maxLevel ~= nil and UnitLevel("player") >= maxLevel,
     instance = instance or "none",

@@ -63,6 +63,42 @@ local function classLabel(classFile, text)
   return atlasIcon(GetClassAtlas and GetClassAtlas(classFile)) .. text
 end
 
+-- The guild's tabard emblem in its color, as last seen; empty without a tabard design. Emblems are 64x64 cells,
+-- 16 to a row, of the sheet Blizzard's guild frames use; the empty margin around each emblem is cut off.
+local EMBLEM_SHEET = "Interface\\GuildFrame\\GuildEmblemsLG_01"
+local EMBLEM_MARGIN = 10
+local function guildIcon(id, size)
+  local emblem = id ~= ns.Conditions.NO_GUILD and ns.db.guilds[id].emblem
+  if not emblem then
+    return ""
+  end
+  size = size or MENU_ICON
+  local left, top = emblem.style % 16 * 64, math.floor(emblem.style / 16) * 64
+  local function byte(value)
+    return math.floor(value * 255 + 0.5)
+  end
+  return ("|T%s:%d:%d:0:0:1024:1024:%d:%d:%d:%d:%d:%d:%d|t "):format(
+    EMBLEM_SHEET,
+    size,
+    size,
+    left + EMBLEM_MARGIN,
+    left + 64 - EMBLEM_MARGIN,
+    top + EMBLEM_MARGIN,
+    top + 64 - EMBLEM_MARGIN,
+    byte(emblem.r),
+    byte(emblem.g),
+    byte(emblem.b)
+  )
+end
+
+local function guildName(id)
+  return id == ns.Conditions.NO_GUILD and L["No guild"] or ns.db.guilds[id].name
+end
+
+local function guildLabel(id)
+  return guildIcon(id) .. guildName(id)
+end
+
 local function crest(faction, size)
   return fileIcon("Interface\\TargetingFrame\\UI-PVP-" .. faction, 40, size)
 end
@@ -147,6 +183,7 @@ local function conditionTitles()
     character = L["Characters"],
     class = L["Classes"],
     faction = L["Faction"],
+    guild = L["Guilds"],
     level = L["Level"],
     instance = L["Location"],
   }
@@ -162,6 +199,22 @@ local function sortedConditionKeys()
     return titles[a]:lower() < titles[b]:lower()
   end)
   return keys, titles
+end
+
+-- Club ids of `guilds` (id -> anything) by guild name, "No guild" first.
+local function sortedGuilds(guilds)
+  local ids = {}
+  for id in pairs(guilds) do
+    ids[#ids + 1] = id
+  end
+  local none = ns.Conditions.NO_GUILD
+  table.sort(ids, function(a, b)
+    if a == none or b == none then
+      return a == none
+    end
+    return guildName(a):lower() < guildName(b):lower()
+  end)
+  return ids
 end
 
 local function describeConditions(set)
@@ -182,6 +235,13 @@ local function describeConditions(set)
     local values = set.conditions[key]
     if values and key == "level" then
       lines[#lines + 1] = titles.level .. ": " .. describeLevel(values)
+    elseif values and key == "guild" then
+      local names = {}
+      for _, guild in ipairs(sortedGuilds(values)) do
+        local ranks = values[guild] == true and "" or " (" .. table.concat(ns.SortedKeys(values[guild]), ", ") .. ")"
+        names[#names + 1] = guildLabel(guild) .. ranks
+      end
+      lines[#lines + 1] = titles.guild .. ": " .. table.concat(names, ", ")
     elseif values then
       local names = {}
       for _, value in ipairs(ns.SortedKeys(values)) do
@@ -208,6 +268,51 @@ local function conditionCheckbox(parent, set, key, value, label)
   end, function()
     toggleCondition(set, key, value)
   end)
+end
+
+-- A guild's checkbox, ticked for the whole guild and dimmed when only some ranks are, with its ranks as a submenu.
+-- Ranks that were chosen but are no longer in the guild are listed after the current ones.
+local function guildCheckbox(parent, set, guild)
+  local element = parent:CreateCheckbox(guildLabel(guild), function()
+    return ns.Conditions.GuildState(set, guild) ~= nil
+  end, function()
+    ns.Conditions.ToggleGuild(set, guild)
+    changed()
+  end)
+  -- The menu resets desaturation on every texture it doesn't tell to skip; the flag is cleared again on release.
+  element:AddInitializer(function(button)
+    if button.leftTexture2 and ns.Conditions.GuildState(set, guild) == "some" then
+      button.leftTexture2.noRecurseHierarchy = true
+      button.leftTexture2:SetDesaturated(true)
+    end
+  end)
+  element:AddResetter(function(button)
+    if button.leftTexture2 then
+      button.leftTexture2.noRecurseHierarchy = nil
+    end
+  end)
+  local ranks = ns.db.guilds[guild].ranks
+  local current = {}
+  for _, rank in ipairs(ranks) do
+    current[rank] = true
+  end
+  local function rankCheckbox(rank, label)
+    element:CreateCheckbox(label, function()
+      return ns.Conditions.HasRank(set, guild, rank)
+    end, function()
+      ns.Conditions.ToggleRank(set, guild, rank, ranks)
+      changed()
+    end)
+  end
+  for _, rank in ipairs(ranks) do
+    rankCheckbox(rank, rank)
+  end
+  local entry = (set.conditions.guild or {})[guild]
+  for _, rank in ipairs(type(entry) == "table" and ns.SortedKeys(entry) or {}) do
+    if not current[rank] then
+      rankCheckbox(rank, GRAY_FONT_COLOR:WrapTextInColorCode(string.format(L["%s (no longer in the guild)"], rank)))
+    end
+  end
 end
 
 -- Level bounds change by dragging, so apply the sets once the slider rests.
@@ -283,6 +388,16 @@ local function buildConditionsMenu(root, set)
     faction = function(menu)
       for _, value in ipairs(ns.Conditions.FACTIONS) do
         conditionCheckbox(menu, set, "faction", value, factionLabel(value))
+      end
+    end,
+    -- "No guild", then every guild a character has logged in with, alphabetically.
+    guild = function(menu)
+      conditionCheckbox(menu, set, "guild", ns.Conditions.NO_GUILD, L["No guild"])
+      if next(ns.db.guilds) == nil then
+        menu:CreateTitle(L["Log in on a character in a guild to choose it here."])
+      end
+      for _, id in ipairs(sortedGuilds(ns.db.guilds)) do
+        guildCheckbox(menu, set, id)
       end
     end,
     -- Every character that has logged in or is already chosen, alphabetically.
@@ -411,6 +526,11 @@ local function summary(set)
         if conditions.class and conditions.class[class[1]] then
           add(atlasIcon(GetClassAtlas and GetClassAtlas(class[1]), SUMMARY_ICON), class[2])
         end
+      end
+    end,
+    guild = function()
+      for _, id in ipairs(sortedGuilds(conditions.guild or {})) do
+        add(guildIcon(id, SUMMARY_ICON), guildName(id))
       end
     end,
     -- Just the count; the tooltip names them.

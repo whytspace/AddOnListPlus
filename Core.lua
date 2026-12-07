@@ -22,6 +22,8 @@ ns.DEFAULTS = {
   known = {},
   -- "Name-Realm" -> class file of every character that logged in, for icons and colors.
   characters = {},
+  -- Club id -> { name, ranks, emblem } of every guild a character logged in with, ranks highest first, as last seen.
+  guilds = {},
 }
 
 -- Shared state for this session.

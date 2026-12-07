@@ -18,6 +18,7 @@ local REASON_LABELS = {
   character = "not this character",
   class = "not this class",
   faction = "not this faction",
+  guild = "not this guild or rank",
   level = "not this level",
   instance = "not this location",
   off = "switched off",
