@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v3 - 2026-12-07
+
 - **[New]** Sets can be limited to guilds, as a whole or just some of their ranks, or to characters in no guild.
 - **[New]** The conditions menu shows how many values each condition has ticked, and the level range.
 - **[Change]** Ticking or unticking an add-on no longer switches its load-on-demand modules too.
