@@ -90,6 +90,15 @@ function Conditions.Matches(set, ctx)
   return #failed == 0, failed
 end
 
+-- How many values of one condition type are ticked; keys may mix strings and numbers.
+function Conditions.Count(set, key)
+  local count = 0
+  for _ in pairs(set.conditions[key] or {}) do
+    count = count + 1
+  end
+  return count
+end
+
 function Conditions.Has(set, key, value)
   local values = set.conditions[key]
   return values ~= nil and values[value] == true

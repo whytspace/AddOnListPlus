@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **[Fix]** The Guilds count in the conditions menu no longer goes missing when a guild and "No guild" are both ticked.
+
 ## v3 - 2026-12-07
 
 - **[New]** Sets can be limited to guilds, as a whole or just some of their ranks, or to characters in no guild.

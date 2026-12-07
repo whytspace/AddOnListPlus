@@ -432,7 +432,7 @@ local function buildConditionsMenu(root, set)
     if not values then
       return titles[key]
     end
-    local hint = key == "level" and describeLevel(values) or #ns.SortedKeys(values)
+    local hint = key == "level" and describeLevel(values) or ns.Conditions.Count(set, key)
     return titles[key] .. "  " .. GRAY_FONT_COLOR:WrapTextInColorCode(hint)
   end
   for _, key in ipairs(keys) do
@@ -565,7 +565,7 @@ local function summary(set)
     end,
     -- Just the count; the tooltip names them.
     character = function()
-      local count = #ns.SortedKeys(conditions.character or {})
+      local count = ns.Conditions.Count(set, "character")
       if count > 0 then
         parts[#parts + 1] = (count == 1 and L["1 character"] or string.format(L["%d characters"], count)) .. " "
       end
