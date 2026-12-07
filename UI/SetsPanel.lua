@@ -253,8 +253,17 @@ local function describeConditions(set)
   return table.concat(lines, "\n")
 end
 
+-- The open menu's condition buttons by type, to update their hints after a change in a submenu.
+local conditionButtons = {}
+local function refreshConditionButtons()
+  for _, entry in pairs(conditionButtons) do
+    entry.button.fontString:SetTextToFit(entry.label())
+  end
+end
+
 local function changed()
   ns.AddonListUI.ApplyEdits()
+  refreshConditionButtons()
 end
 
 local function toggleCondition(set, key, value)
@@ -417,8 +426,29 @@ local function buildConditionsMenu(root, set)
   local keys, titles = sortedConditionKeys()
   -- The submenu buttons by condition type, so the screenshot tour can open one.
   SetsPanel.conditionMenus = {}
+  -- A condition type in use shows its range or how many values are ticked.
+  local function label(key)
+    local values = set.conditions[key]
+    if not values then
+      return titles[key]
+    end
+    local hint = key == "level" and describeLevel(values) or #ns.SortedKeys(values)
+    return titles[key] .. "  " .. GRAY_FONT_COLOR:WrapTextInColorCode(hint)
+  end
   for _, key in ipairs(keys) do
     local submenu = root:CreateButton(titles[key])
+    submenu:AddInitializer(function(button)
+      conditionButtons[key] = {
+        button = button,
+        label = function()
+          return label(key)
+        end,
+      }
+      button.fontString:SetTextToFit(label(key))
+    end)
+    submenu:AddResetter(function()
+      conditionButtons[key] = nil
+    end)
     SetsPanel.conditionMenus[key] = submenu
     builders[key](submenu)
   end
