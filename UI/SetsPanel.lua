@@ -823,6 +823,81 @@ function SetsPanel.OpenMenu(set)
   return menu
 end
 
+local LEGEND_BOTTOM = 8
+local LEGEND_CHECK = 14
+-- Blizzard's AddOn List title colors for add-ons that load and that don't.
+local LOADS_COLOR = { 1, 0.78, 0 }
+local NO_LOAD_COLOR = { 0.5, 0.5, 0.5 }
+
+-- Space above a legend line: more above the first name line and the first check line.
+local function legendGap(index)
+  return (index == 1 or index == 3) and 6 or 2
+end
+
+-- One legend line: its label in `color`, or after a checkbox drawn like the AddOn List's, with a gold or silver check.
+local function legendLine(legend, text, color, check)
+  local line = CreateFrame("Frame", nil, legend)
+  line.Label = line:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  line.Label:SetJustifyH("LEFT")
+  line.Label:SetText(text)
+  if color then
+    line.Label:SetTextColor(unpack(color))
+    line.Label:SetPoint("LEFT")
+  else
+    line.Box = line:CreateTexture(nil, "ARTWORK")
+    line.Box:SetAtlas("checkbox-minimal")
+    line.Box:SetSize(LEGEND_CHECK, LEGEND_CHECK)
+    line.Box:SetPoint("LEFT")
+    if check then
+      local mark = line:CreateTexture(nil, "OVERLAY")
+      mark:SetAtlas("checkmark-minimal")
+      mark:SetAllPoints(line.Box)
+      mark:SetDesaturated(check == "other")
+    end
+    line.Label:SetPoint("LEFT", line.Box, "RIGHT", 4, 0)
+  end
+  line.Label:SetPoint("RIGHT")
+  return line
+end
+
+-- What the AddOn List's name colors and checks mean, at the bottom of the panel.
+local function createLegend()
+  local legend = CreateFrame("Frame", nil, panel.List)
+  legend:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, LEGEND_BOTTOM)
+  legend:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
+  legend.Divider = legend:CreateTexture(nil, "ARTWORK")
+  legend.Divider:SetColorTexture(1, 1, 1, 0.15)
+  legend.Divider:SetHeight(1)
+  legend.Divider:SetPoint("TOPLEFT")
+  legend.Divider:SetPoint("TOPRIGHT")
+  legend.Lines = {
+    legendLine(legend, L["Loads for this character"], LOADS_COLOR),
+    legendLine(legend, L["Doesn't load for this character"], NO_LOAD_COLOR),
+    legendLine(legend, L["In the selected set"], nil, "selected"),
+    legendLine(legend, L["In another set"], nil, "other"),
+    legendLine(legend, L["In no set"]),
+  }
+  local previous = legend.Divider
+  for index, line in ipairs(legend.Lines) do
+    line:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -legendGap(index))
+    line:SetPoint("RIGHT", legend, "RIGHT")
+    previous = line
+  end
+  return legend
+end
+
+-- Sizes the legend's lines to their wrapped text and returns the legend's height.
+local function layoutLegend(legend)
+  local height = 0
+  for index, line in ipairs(legend.Lines) do
+    local lineHeight = math.max(line.Label:GetStringHeight(), line.Box and LEGEND_CHECK or 0)
+    line:SetHeight(lineHeight)
+    height = height + lineHeight + legendGap(index)
+  end
+  legend:SetHeight(height + 1)
+  return height + 1
+end
+
 function SetsPanel.Refresh()
   if not panel or not AddonList:IsShown() then
     return
@@ -836,7 +911,10 @@ function SetsPanel.Refresh()
   end
   local noneApplies = #ns.Resolver.ActiveSets(ns.db, ns.Game.Context()) == 0
   panel.Alert:SetShown(noneApplies)
-  local bottom = noneApplies and panel.Alert:GetStringHeight() + 16 or 6
+  local bottom = LEGEND_BOTTOM + layoutLegend(panel.Legend) + 6
+  if noneApplies then
+    bottom = bottom + panel.Alert:GetStringHeight() + 8
+  end
   panel.ListArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, bottom)
 
   local provider = CreateDataProvider()
@@ -942,14 +1020,16 @@ function SetsPanel.Setup()
     StaticPopup_Show(NEW_DIALOG)
   end)
 
-  -- The list's area; it ends above the alert while the alert shows.
+  -- The list's area; it ends above the legend, and above the alert while the alert shows.
   panel.ListArea = CreateFrame("Frame", nil, panel.List)
   panel.ListArea:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -6)
   panel.ListArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, 6)
 
+  panel.Legend = createLegend()
+
   -- Shown when no set applies to this character.
   panel.Alert = panel.List:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  panel.Alert:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 10)
+  panel.Alert:SetPoint("BOTTOMLEFT", panel.Legend, "TOPLEFT", 0, 8)
   panel.Alert:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
   panel.Alert:SetJustifyH("LEFT")
   local alertIcon = GetFileIDFromPath and GetFileIDFromPath(ALERT_ICON) and ("|T" .. ALERT_ICON .. ":14:14|t ") or ""
