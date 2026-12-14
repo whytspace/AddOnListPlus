@@ -793,11 +793,11 @@ local function createSetup()
     anchor = setup.options[index]
   end
 
-  local import = CreateFrame("Button", nil, setup, "SharedButtonSmallTemplate")
-  import:SetSize(90, 22)
-  import:SetPoint("BOTTOMLEFT", AddonList, "BOTTOMLEFT", 7, 4)
-  import:SetText(L["Import"])
-  import:SetScript("OnClick", function()
+  local button = CreateFrame("Button", nil, setup, "SharedButtonSmallTemplate")
+  button:SetSize(90, 22)
+  button:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2 * OPTION_GAP)
+  button:SetText(L["Continue"])
+  button:SetScript("OnClick", function()
     ns.Events.Setup(setup.choices[setup.selected].addons)
   end)
   return setup

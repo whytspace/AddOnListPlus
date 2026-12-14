@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **[Change]** The first-start choice is confirmed with a "Continue" button right below the options, instead of "Import" at the bottom of the window.
+
 ## v4 - 2026-12-07
 
 - **[New]** Sets can be limited to professions.
