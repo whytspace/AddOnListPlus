@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v5 - 2026-12-14
+
 - **[New]** A legend at the bottom of the sets panel explains the AddOn List's name colors and checks.
 - **[Change]** The first-start choice is confirmed with a "Continue" button right below the options, instead of "Import" at the bottom of the window.
 
