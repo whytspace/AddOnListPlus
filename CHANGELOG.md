@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **[New]** Simplified Chinese (zhCN) localization.
+
 ## v5 - 2026-12-14
 
 - **[New]** A legend at the bottom of the sets panel explains the AddOn List's name colors and checks.

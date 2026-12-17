@@ -2,8 +2,10 @@
 ## Title: AddOn List+
 ## Notes: Add-on sets that keep every character in sync, right inside the game's AddOn List.
 ## Notes-deDE: Addon-Sets, die alle Charaktere auf dem gleichen Stand halten – direkt in der AddOn-Liste des Spiels.
+## Notes-zhCN: 用插件集让所有角色的插件保持同步，直接在游戏自带的插件列表里管理。
 ## Category: User Interface
 ## Category-deDE: Benutzerinterface
+## Category-zhCN: 用户界面
 ## Author: whytspace
 ## Version: 5
 ## IconTexture: Interface\AddOns\AddOnListPlus\Assets\logo
@@ -13,6 +15,7 @@
 
 Locales/Locales.lua
 Locales/deDE.lua
+Locales/zhCN.lua
 Core.lua
 Sets.lua
 Conditions.lua
