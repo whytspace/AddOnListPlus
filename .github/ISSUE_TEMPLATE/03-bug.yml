@@ -20,6 +20,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: why
+    attributes:
+      label: Output of `/alp why`
+      description: If a set didn't apply as expected, type `/alp why` in the chat where it happened and paste the lines it prints.
+      render: text
+  - type: textarea
     id: error
     attributes:
       label: Lua error
