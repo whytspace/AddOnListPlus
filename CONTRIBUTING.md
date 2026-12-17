@@ -64,7 +64,7 @@ The script reads the retail Screenshots folder; set `SHOTS_DIR` for other client
 
 ## Translations
 
-Every text passed to `L[]` needs an entry in `Locales/deDE.lua`; `spec/locale_spec.lua` fails while one is missing or unused.
+Every text passed to `L[]` needs an entry in each locale file the TOC loads; `spec/locale_spec.lua` fails while one is missing or unused. A new language is a `Locales/<locale>.lua` file listed in `AddOnListPlus.toc`; the test picks it up from there.
 
 ## Changelog
 
