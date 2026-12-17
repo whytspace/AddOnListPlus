@@ -37,29 +37,31 @@ describe("Translations", function()
     return decoded
   end
 
-  it("cover every text in German", function()
-    local ns = addon.load()
-    local german = ns.Locales.deDE
-    local missing = {}
-    for key in pairs(usedKeys()) do
-      if german[key] == nil then
-        missing[#missing + 1] = key
+  for _, locale in ipairs({ "deDE", "zhCN" }) do
+    it("cover every text in " .. locale, function()
+      local ns = addon.load()
+      local translations = ns.Locales[locale]
+      local missing = {}
+      for key in pairs(usedKeys()) do
+        if translations[key] == nil then
+          missing[#missing + 1] = key
+        end
       end
-    end
-    table.sort(missing)
-    assert.are.same({}, missing)
-  end)
+      table.sort(missing)
+      assert.are.same({}, missing)
+    end)
 
-  it("have no unused German texts", function()
-    local ns = addon.load()
-    local used = usedKeys()
-    local unused = {}
-    for key in pairs(ns.Locales.deDE) do
-      if not used[key] then
-        unused[#unused + 1] = key
+    it("have no unused " .. locale .. " texts", function()
+      local ns = addon.load()
+      local used = usedKeys()
+      local unused = {}
+      for key in pairs(ns.Locales[locale]) do
+        if not used[key] then
+          unused[#unused + 1] = key
+        end
       end
-    end
-    table.sort(unused)
-    assert.are.same({}, unused)
-  end)
+      table.sort(unused)
+      assert.are.same({}, unused)
+    end)
+  end
 end)
