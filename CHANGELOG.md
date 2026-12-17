@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **[New]** Simplified Chinese (zhCN) localization.
+- **[Fix]** Professions now work properly in sets on Classic Era and TBC Anniversary, reported by fireymerlin on CurseForge ([#4](https://github.com/whytspace/AddOnListPlus/issues/4)).
 
 ## v5 - 2026-12-14
 

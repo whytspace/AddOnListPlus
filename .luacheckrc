@@ -83,6 +83,8 @@ read_globals = {
   "GetGuildInfo",
   "GetProfessionInfo",
   "GetProfessions",
+  "GetNumSkillLines",
+  "GetSkillLineInfo",
   "GetInstanceInfo",
   "GetLocale",
   "GetMaxLevelForPlayerExpansion",

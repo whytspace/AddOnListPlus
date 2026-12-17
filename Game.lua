@@ -120,8 +120,33 @@ end
 -- Classic) and leaves the unlearned ones nil, so it is read by slot.
 local PROFESSION_SLOTS = 6
 
+-- Classic Era (2) and TBC Anniversary (5) leave GetProfessions empty; their Skills frame lists skill lines by name.
+local SKILL_LINE_PROJECTS = { [2] = true, [5] = true }
+
+-- Skill line ids of the professions in the Skills frame, matched by the name the client shows for each.
+local function skillLineProfessions()
+  local ids = {}
+  for _, id in ipairs(ns.Conditions.PROFESSIONS) do
+    local name = C_TradeSkillUI.GetTradeSkillDisplayName(id)
+    if name then
+      ids[name] = id
+    end
+  end
+  local professions = {}
+  for index = 1, GetNumSkillLines() do
+    local id = ids[GetSkillLineInfo(index)]
+    if id then
+      professions[id] = true
+    end
+  end
+  return professions
+end
+
 -- Skill line ids of the player's professions (id -> true); GetProfessionInfo's 7th return.
 function Game.Professions()
+  if SKILL_LINE_PROJECTS[WOW_PROJECT_ID] then
+    return skillLineProfessions()
+  end
   local professions = {}
   local slots = { GetProfessions() }
   for slot = 1, PROFESSION_SLOTS do

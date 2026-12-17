@@ -2,7 +2,7 @@ local addon = require("spec.helpers.addon")
 
 -- Game.lua against a fake client: installed add-ons as { name, deps, enabled }.
 describe("Game", function()
-  local ns, installed, calls, instance, player
+  local ns, env, installed, calls, instance, player
 
   local function find(name)
     for _, entry in ipairs(installed) do
@@ -22,7 +22,7 @@ describe("Game", function()
     calls = {}
     instance = { "Dalaran", "none", 0 }
     player = { name = "Babyface", realm = "Dalaran" }
-    ns = addon.load({
+    ns, env = addon.load({
       UnitGUID = function()
         return "Player-1-0001"
       end,
@@ -158,6 +158,26 @@ describe("Game", function()
   it("reads every profession slot, past the unlearned ones", function()
     player.professions = { 17, nil, nil, 35, 18, 12 }
     assert.are.same({ [170] = true, [350] = true, [180] = true, [120] = true }, ns.Game.Professions())
+  end)
+
+  it("reads professions from the skill lines on Classic Era and TBC Anniversary", function()
+    local skills = { { "Secondary Skills", 1 }, { "Fishing" }, { "Weapon Skills", 1 }, { "Axes" } }
+    local names = { [356] = "Fishing", [185] = "Cooking" }
+    env.GetNumSkillLines = function()
+      return #skills
+    end
+    env.GetSkillLineInfo = function(index)
+      return unpack(skills[index])
+    end
+    env.C_TradeSkillUI = {
+      GetTradeSkillDisplayName = function(id)
+        return names[id]
+      end,
+    }
+    for _, project in ipairs({ 2, 5 }) do
+      env.WOW_PROJECT_ID = project
+      assert.are.same({ [356] = true }, ns.Game.Professions(), "project " .. project)
+    end
   end)
 
   it("waits for a guild the game hasn't loaded yet", function()
