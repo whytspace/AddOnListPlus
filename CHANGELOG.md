@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v6 - 2026-12-17
+
 - **[New]** Sets can be limited to an input device (controller or keyboard & mouse), suggested by randommer on CurseForge ([#3](https://github.com/whytspace/AddOnListPlus/issues/3)).
 - **[New]** Simplified Chinese (zhCN) localization.
 - **[Fix]** Professions now work properly in sets on Classic Era and TBC Anniversary, reported by fireymerlin on CurseForge ([#4](https://github.com/whytspace/AddOnListPlus/issues/4)).
