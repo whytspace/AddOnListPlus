@@ -52,6 +52,7 @@ read_globals = {
   "C_ClassColor",
   "C_Club",
   "C_GuildInfo",
+  "C_InputInterfaceStyle",
   "C_CreatureInfo",
   "C_PartyInfo",
   "C_Texture",

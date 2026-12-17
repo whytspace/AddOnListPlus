@@ -177,6 +177,13 @@ handlers.GUILDTABARD_UPDATE = handlers.PLAYER_GUILD_UPDATE
 -- Professions load after login, and can be learned or dropped.
 handlers.SKILL_LINES_CHANGED = Events.ScheduleCheck
 
+-- Blizzard's Enable Gamepad UI setting can be switched at any time.
+function handlers.CVAR_UPDATE(name)
+  if name == "InputDeviceInterfaceStyle" then
+    Events.ScheduleCheck()
+  end
+end
+
 function handlers.PLAYER_REGEN_ENABLED()
   if runtime.pending then
     Events.ScheduleCheck()

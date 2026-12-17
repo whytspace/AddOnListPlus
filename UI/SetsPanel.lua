@@ -24,6 +24,7 @@ local INSTANCE_LABELS = {
   pvp = "Battlegrounds",
   arena = "Arenas",
 }
+local INTERFACE_LABELS = { keyboard = "Keyboard & mouse", controller = "Controller" }
 local SLIDER_WIDTH = 190
 local SLIDER_HEIGHT = 50
 -- Space above the bar for its label, and from the menu's sides to the bar (the arrows sit in it).
@@ -182,6 +183,10 @@ local function instanceLabel(instance)
   return atlasIcon(INSTANCE_ATLASES[instance]) .. L[INSTANCE_LABELS[instance]]
 end
 
+local function interfaceLabel(interface)
+  return L[INTERFACE_LABELS[interface]]
+end
+
 -- A character in its class color with the class icon, once it has logged in with the add-on.
 local function characterLabel(character)
   return classLabel(ns.db.characters[character], character)
@@ -231,7 +236,7 @@ end
 -- Condition types by the name the player sees, sorted alphabetically in the client's language. The menu, the
 -- tooltip and the condition line under each set all use this order.
 local function conditionTitles()
-  return {
+  local titles = {
     character = L["Characters"],
     class = L["Classes"],
     faction = L["Faction"],
@@ -240,6 +245,11 @@ local function conditionTitles()
     level = L["Level"],
     instance = L["Location"],
   }
+  -- Only where the client has Blizzard's Enable Gamepad UI setting.
+  if ns.Game.Interface() then
+    titles.interface = L["Input device"]
+  end
+  return titles
 end
 
 local function sortedConditionKeys()
@@ -282,6 +292,7 @@ local function describeConditions(set)
     end,
     faction = factionLabel,
     instance = instanceLabel,
+    interface = interfaceLabel,
   }
   local keys, titles = sortedConditionKeys()
   for _, key in ipairs(keys) do
@@ -446,6 +457,11 @@ local function buildConditionsMenu(root, set)
         conditionCheckbox(menu, set, "instance", value, instanceLabel(value))
       end
     end,
+    interface = function(menu)
+      for _, value in ipairs(ns.Conditions.INTERFACES) do
+        conditionCheckbox(menu, set, "interface", value, interfaceLabel(value))
+      end
+    end,
     level = function(menu)
       levelSlider(menu, set, "min")
       levelSlider(menu, set, "max")
@@ -602,6 +618,13 @@ local function summary(set)
       for _, value in ipairs(ns.Conditions.INSTANCES) do
         if conditions.instance and conditions.instance[value] then
           add(atlasIcon(INSTANCE_ATLASES[value], SUMMARY_ICON), L[INSTANCE_LABELS[value]])
+        end
+      end
+    end,
+    interface = function()
+      for _, value in ipairs(ns.Conditions.INTERFACES) do
+        if conditions.interface and conditions.interface[value] then
+          add("", interfaceLabel(value))
         end
       end
     end,

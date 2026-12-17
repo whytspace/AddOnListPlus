@@ -4,11 +4,13 @@ local ADDON_NAME, ns = ...
 -- level is a range { min, max }, where min "max" means max level and a missing bound means no limit. A guild is
 -- true for the whole guild or a list of rank names; NO_GUILD stands for characters in no guild.
 -- The context (`ctx`) is the player's current state: { character, class, faction, guild, guildRank, professions,
--- level, maxLevel, instance, mythic, delve }, where professions is a set of skill line ids.
+-- level, maxLevel, instance, mythic, delve, interface }, where professions is a set of skill line ids.
 local Conditions = {}
 ns.Conditions = Conditions
 
 Conditions.FACTIONS = { "Alliance", "Horde" }
+-- Blizzard's Enable Gamepad UI setting; only some clients have it.
+Conditions.INTERFACES = { "keyboard", "controller" }
 -- Locations: GetInstanceInfo()'s instanceType values, plus "mythic" (Mythic and Mythic+ dungeons) and "delve".
 Conditions.INSTANCES = { "none", "party", "mythic", "raid", "delve", "pvp", "arena" }
 
@@ -70,10 +72,11 @@ Conditions.TYPES = {
   { key = "profession", matches = hasProfession },
   { key = "level", matches = inLevelRange },
   { key = "instance", matches = inLocation },
+  { key = "interface", matches = oneOf("interface") },
 }
 
 -- Condition types that change during a session; the others are fixed for a character at login.
-Conditions.DYNAMIC = { guild = true, profession = true, level = true, instance = true }
+Conditions.DYNAMIC = { guild = true, profession = true, level = true, instance = true, interface = true }
 
 local function isSet(values)
   return type(values) == "table" and next(values) ~= nil

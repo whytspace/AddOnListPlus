@@ -22,6 +22,7 @@ local REASON_LABELS = {
   profession = "no matching profession",
   level = "not this level",
   instance = "not this location",
+  interface = "not this input device",
   off = "switched off",
 }
 

@@ -186,6 +186,26 @@ describe("Game", function()
     assert.is_true(ns.Game.GuildPending())
   end)
 
+  it("reads the controller UI setting, only where the client has it", function()
+    local cvars = {}
+    env.C_CVar = {
+      GetCVar = function(name)
+        return cvars[name]
+      end,
+    }
+    env.Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
+    env.C_InputInterfaceStyle = {
+      GetCurrentStyle = function()
+        return tonumber(cvars.InputDeviceInterfaceStyle)
+      end,
+    }
+    assert.is_nil(ns.Game.Context().interface)
+    cvars.InputDeviceInterfaceStyle = "0"
+    assert.are.equal("keyboard", ns.Game.Context().interface)
+    cvars.InputDeviceInterfaceStyle = "1"
+    assert.are.equal("controller", ns.Game.Context().interface)
+  end)
+
   it("counts Mythic and Mythic Keystone dungeons as Mythic, Heroic not", function()
     for difficulty, mythic in pairs({ [2] = false, [8] = true, [23] = true }) do
       instance = { "The Stonevault", "party", difficulty }

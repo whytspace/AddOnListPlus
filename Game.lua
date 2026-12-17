@@ -158,6 +158,14 @@ function Game.Professions()
   return professions
 end
 
+-- "controller" or "keyboard" by Blizzard's Enable Gamepad UI setting; nil where the client has no such setting.
+function Game.Interface()
+  if C_InputInterfaceStyle and C_CVar.GetCVar("InputDeviceInterfaceStyle") ~= nil then
+    local gamepad = C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
+    return gamepad and "controller" or "keyboard"
+  end
+end
+
 function Game.Context()
   local _, class = UnitClass("player")
   local maxLevel = Game.MaxLevel()
@@ -175,6 +183,7 @@ function Game.Context()
     instance = instance or "none",
     mythic = instance == "party" and (difficulty == MYTHIC_KEYSTONE or difficulty == MYTHIC_DUNGEON),
     delve = C_PartyInfo and C_PartyInfo.IsDelveInProgress and C_PartyInfo.IsDelveInProgress() or false,
+    interface = Game.Interface(),
   }
 end
 
