@@ -1,6 +1,5 @@
 ## Interface: 120105, 120107, 16001, 11509, 20506, 50504
 ## Title: AddOn List+
-## Title-zhCN: AddOn List+ 简体中文
 ## Notes: Add-on sets that keep every character in sync, right inside the game's AddOn List.
 ## Notes-deDE: Addon-Sets, die alle Charaktere auf dem gleichen Stand halten – direkt in der AddOn-Liste des Spiels.
 ## Notes-zhCN: 用插件集让所有角色的插件保持同步，直接在游戏自带的插件列表里管理。

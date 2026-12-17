@@ -37,7 +37,13 @@ describe("Translations", function()
     return decoded
   end
 
-  for _, locale in ipairs({ "deDE", "zhCN" }) do
+  local locales = {}
+  for locale in pairs(addon.load().Locales) do
+    locales[#locales + 1] = locale
+  end
+  table.sort(locales)
+
+  for _, locale in ipairs(locales) do
     it("cover every text in " .. locale, function()
       local ns = addon.load()
       local translations = ns.Locales[locale]
