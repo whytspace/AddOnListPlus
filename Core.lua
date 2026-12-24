@@ -14,6 +14,8 @@ ns.DEFAULTS = {
     renameMenuButton = true,
     -- How the AddOn List is grouped: one of ns.Grouping.MODES.
     groupBy = "category",
+    -- Which add-ons the AddOn List shows, except when grouped by set: one of ns.Grouping.SHOWN.
+    show = "all",
   },
   -- Ordered; empty until the setup.
   sets = {},

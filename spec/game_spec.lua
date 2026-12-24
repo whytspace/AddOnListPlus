@@ -81,8 +81,11 @@ describe("Game", function()
         GetAddOnTitle = function(index)
           return installed[index].name .. " title"
         end,
-        GetAddOnMetadata = function()
-          return nil
+        GetAddOnMetadata = function(index, field)
+          return installed[index].meta and installed[index].meta[field]
+        end,
+        GetAddOnSecurity = function(index)
+          return installed[index].security or "INSECURE"
         end,
         GetAddOnDependencies = function(index)
           return unpack(installed[index].deps or {})
@@ -108,6 +111,27 @@ describe("Game", function()
 
   it("lists the add-ons this character has enabled", function()
     assert.are.same({ Bagnon = true }, ns.Game.Enabled(ns.Game.Catalog()))
+  end)
+
+  it("lists every installed add-on as the game's list has it, Blizzard's own included", function()
+    installed[1].meta = { Group = "Bagnon", Category = "Bags" }
+    installed[3].meta = { Group = "Bagnon" }
+    installed[4].security = "SECURE"
+    assert.are.same({
+      { name = "Bagnon", title = "Bagnon title", group = "Bagnon", category = "Bags", secure = false, index = 1 },
+      { name = "BagBrother", title = "BagBrother title", secure = false, index = 2 },
+      { name = "Bagnon_Config", title = "Bagnon_Config title", group = "Bagnon", secure = false, index = 3 },
+      { name = "Blizzard_AuctionHouseUI", title = "Blizzard_AuctionHouseUI title", secure = true, index = 4 },
+    }, ns.Game.Entries())
+  end)
+
+  it("lists add-ons where the client doesn't tell which are secure", function()
+    env.C_AddOns.GetAddOnSecurity = nil
+    assert.is_false(ns.Game.Entries()[4].secure)
+  end)
+
+  it("tells which of the listed add-ons this character has enabled, Blizzard's own included", function()
+    assert.are.same({ Bagnon = true, Blizzard_AuctionHouseUI = true }, ns.Game.EnabledAmong(ns.Game.Entries()))
   end)
 
   it("changes only the add-ons that differ from the target, for this character", function()

@@ -33,6 +33,23 @@ function Game.Catalog()
   return catalog
 end
 
+-- Every installed add-on as the game's own list has it, Blizzard's included: { name, title, group, category, secure,
+-- index }. `secure` marks Blizzard's own, which the game lists under "Uncategorized" when they have no Category.
+function Game.Entries()
+  local entries = {}
+  for index = 1, C_AddOns.GetNumAddOns() do
+    entries[index] = {
+      name = C_AddOns.GetAddOnName(index),
+      title = C_AddOns.GetAddOnTitle(index),
+      group = C_AddOns.GetAddOnMetadata(index, "Group"),
+      category = C_AddOns.GetAddOnMetadata(index, "Category"),
+      secure = C_AddOns.GetAddOnSecurity ~= nil and C_AddOns.GetAddOnSecurity(index) == "SECURE",
+      index = index,
+    }
+  end
+  return entries
+end
+
 function Game.IsEnabled(name)
   return C_AddOns.GetAddOnEnableState(name, Game.Character()) > 0
 end
@@ -43,6 +60,17 @@ function Game.Enabled(catalog)
   for _, name in ipairs(catalog.names) do
     if Game.IsEnabled(name) then
       enabled[name] = true
+    end
+  end
+  return enabled
+end
+
+-- The ones of Game.Entries() this character has enabled (name -> true).
+function Game.EnabledAmong(entries)
+  local enabled = {}
+  for _, entry in ipairs(entries) do
+    if entry.name and Game.IsEnabled(entry.name) then
+      enabled[entry.name] = true
     end
   end
   return enabled

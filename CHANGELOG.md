@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **[New]** A three-way switch next to Group by shows only the add-ons your character has enabled (left), all of them (center) or only the disabled ones (right), in the By category and Not grouped views.
+
 ## v6 - 2026-12-17
 
 - **[New]** Sets can be limited to an input device (controller or keyboard & mouse), suggested by randommer on CurseForge ([#3](https://github.com/whytspace/AddOnListPlus/issues/3)).
