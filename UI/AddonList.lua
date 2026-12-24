@@ -53,6 +53,7 @@ function AddonListUI.Refresh()
   if AddonList and AddonList.Dropdown then
     AddonList.Dropdown:SetShown(not ns.Sets.IsSetUp(ns.db))
   end
+  AddonListUI.UpdateShowSwitch()
   if AddonList and AddonList:IsShown() then
     AddonList_Update()
   end
@@ -300,40 +301,205 @@ local function groupBy()
   return mode
 end
 
--- Replaces Blizzard's tree with one grouped by set or not grouped; "category" keeps Blizzard's.
-local function regroup()
-  local mode = groupBy()
-  if mode == "category" or not AddonList:IsShown() then
+-- The category Blizzard's list gives its own add-ons that have none; a fixed text there too.
+local UNCATEGORIZED = "Uncategorized"
+
+-- Which add-ons the list shows, one of ns.Grouping.SHOWN: the setting, but all of them when grouped by set, where
+-- every add-on shown is one a set includes, and before the setup, when the switch isn't offered yet and Blizzard's
+-- character choice can show another character's add-ons.
+local function listShow()
+  if groupBy() == "set" or not ns.Sets.IsSetUp(ns.db) then
+    return "all"
+  end
+  return ns.db.settings.show
+end
+
+-- Whether the list shows an add-on, going by what was enabled when the list opened, so rows stay while their
+-- checkboxes change.
+local function shows(show, name)
+  return ns.Grouping.Shows(show, runtime.enabledAtOpen ~= nil and runtime.enabledAtOpen[name] == true)
+end
+
+local SHOW_LABELS = {
+  all = "All",
+  enabled = "Enabled Only",
+  disabled = "Disabled Only",
+}
+
+-- The look of the game's classic options sliders: grooved stone track, bevelled border and the round-ended knob.
+local KNOB = "Interface\\Buttons\\UI-SliderBar-Button-Horizontal"
+local TRACK = {
+  bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+  edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+  tile = true,
+  tileSize = 8,
+  edgeSize = 8,
+  insets = { left = 3, right = 3, top = 6, bottom = 6 },
+}
+local SWITCH_WIDTH = 54
+local SWITCH_HEIGHT = 17
+local KNOB_SIZE = 32
+local CAPTION_WIDTH = 84
+
+-- The three-way slide switch left of the Group by dropdown: left for enabled only, center for all, right for
+-- disabled only, with the chosen one named left of it.
+local showSwitch
+
+local function switchPosition(show)
+  for position, value in ipairs(ns.Grouping.SHOWN) do
+    if value == show then
+      return position
+    end
+  end
+  return 2
+end
+
+-- The switch: there once the sets are set up, its knob at the setting, grayed out while grouped by set.
+local function updateShowSwitch()
+  local switch = showSwitch
+  if not switch then
     return
   end
-  local filter = AddonList.SearchBox:GetText():lower()
+  local usable = groupBy() ~= "set"
+  local position = switchPosition(ns.db.settings.show)
+  switch:SetShown(ns.Sets.IsSetUp(ns.db))
+  switch:SetEnabled(usable)
+  switch:SetAlpha(usable and 1 or 0.4)
+  if switch:GetValue() ~= position then
+    switch:SetValue(position)
+  end
+  switch.Caption:SetText(L[SHOW_LABELS[ns.Grouping.SHOWN[position]]])
+  if position == 2 then
+    switch.Caption:SetTextColor(0.8, 0.8, 0.8)
+  else
+    switch.Caption:SetTextColor(1, 0.82, 0)
+  end
+end
+AddonListUI.UpdateShowSwitch = updateShowSwitch
+
+-- The sections of the game's own list by category, with its filter: title, group or category.
+local function categorySections(filter, show)
+  local entries = ns.Game.Entries()
+  local indexes = {}
+  for _, entry in ipairs(entries) do
+    indexes[entry.name] = entry.index
+  end
+  local function matches(entry)
+    return shows(show, entry.name)
+      and (
+        filter == ""
+        or (entry.title or ""):lower():find(filter, 1, true) ~= nil
+        or (entry.group or ""):lower():find(filter, 1, true) ~= nil
+        or (entry.category or ""):lower():find(filter, 1, true) ~= nil
+      )
+  end
+  return ns.Grouping.BuildCategories(entries, matches, UNCATEGORIZED), indexes
+end
+
+-- The sections grouped by set or not grouped, of the add-ons sets work with.
+local function catalogSections(mode, filter, show)
   local catalog = runtime.catalog
-  local entries = {}
+  local entries, indexes = {}, {}
   for _, name in ipairs(catalog.names) do
     local info = catalog.byName[name]
     entries[#entries + 1] = { name = name, title = info.title, group = info.group }
+    indexes[name] = info.index
   end
   local function matches(entry)
-    return filter == ""
-      or entry.name:lower():find(filter, 1, true) ~= nil
-      or (entry.title or ""):lower():find(filter, 1, true) ~= nil
+    return shows(show, entry.name)
+      and (
+        filter == ""
+        or entry.name:lower():find(filter, 1, true) ~= nil
+        or (entry.title or ""):lower():find(filter, 1, true) ~= nil
+      )
+  end
+  return ns.Grouping.Build(mode, ns.db, entries, matches, L["Not in a set"]), indexes
+end
+
+-- Replaces Blizzard's tree with one grouped by set or not grouped; "category" keeps Blizzard's, unless only the
+-- enabled or only the disabled add-ons show: then its sections are built here, without the others.
+local function regroup()
+  updateShowSwitch()
+  local mode = groupBy()
+  local show = listShow()
+  if not AddonList:IsShown() or (mode == "category" and show == "all") then
+    return
+  end
+  local filter = AddonList.SearchBox:GetText():lower()
+  local sections, indexes
+  if mode == "category" then
+    sections, indexes = categorySections(filter, show)
+  else
+    sections, indexes = catalogSections(mode, filter, show)
   end
 
   local provider = CreateTreeDataProvider()
-  for _, section in ipairs(ns.Grouping.Build(mode, ns.db, entries, matches, L["Not in a set"])) do
+  for _, section in ipairs(sections) do
     local parent = provider
     if section.title then
       parent = provider:Insert({ category = section.title })
       parent:SetCollapsed(g_addonCategoriesCollapsed and g_addonCategoriesCollapsed[section.title])
     end
     for _, item in ipairs(section.items) do
-      local node = parent:Insert({ addonIndex = catalog.byName[item.name].index })
+      local node = parent:Insert({ addonIndex = indexes[item.name] })
       for _, child in ipairs(item.children) do
-        node:Insert({ addonIndex = catalog.byName[child].index })
+        node:Insert({ addonIndex = indexes[child] })
       end
     end
   end
   AddonList.ScrollBox:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
+end
+
+-- A slider with three stops, so the knob can be clicked or dragged into place, drawn like the game's classic
+-- options sliders. Pointing at it names the three stops.
+local function createShowSwitch(groupDropdown)
+  local switch = CreateFrame("Slider", nil, AddonList, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  switch:SetOrientation("HORIZONTAL")
+  switch:SetSize(SWITCH_WIDTH, SWITCH_HEIGHT)
+  switch:SetPoint("RIGHT", groupDropdown, "LEFT", -10, 0)
+  switch:SetMinMaxValues(1, #ns.Grouping.SHOWN)
+  switch:SetValueStep(1)
+  if switch.SetObeyStepOnDrag then
+    switch:SetObeyStepOnDrag(true)
+  end
+  if switch.SetBackdrop then
+    switch:SetBackdrop(TRACK)
+  end
+
+  local knob = switch:CreateTexture(nil, "ARTWORK")
+  knob:SetTexture(KNOB)
+  knob:SetSize(KNOB_SIZE, KNOB_SIZE)
+  switch:SetThumbTexture(knob)
+
+  switch:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    local stops = {}
+    for _, show in ipairs(ns.Grouping.SHOWN) do
+      stops[#stops + 1] = L[SHOW_LABELS[show]]
+    end
+    GameTooltip:SetText(table.concat(stops, "  |  "), 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  switch:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
+
+  switch.Caption = switch:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  switch.Caption:SetWidth(CAPTION_WIDTH)
+  switch.Caption:SetJustifyH("RIGHT")
+  switch.Caption:SetWordWrap(false)
+  switch.Caption:SetPoint("RIGHT", switch, "LEFT", -6, 0)
+
+  switch:SetScript("OnValueChanged", function(_, value)
+    local show = ns.Grouping.SHOWN[math.floor(value + 0.5)]
+    if show and show ~= ns.db.settings.show then
+      PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+      ns.db.settings.show = show
+      AddonList_Update()
+    end
+  end)
+  switch:Hide()
+  showSwitch = switch
 end
 
 local function createGroupDropdown()
@@ -515,6 +681,7 @@ local function layoutControls()
   end
 
   local groupDropdown = createGroupDropdown()
+  createShowSwitch(groupDropdown)
   if AddonList.Dropdown then
     AddonList.Dropdown:ClearAllPoints()
     AddonList.Dropdown:SetPoint("RIGHT", groupDropdown, "LEFT", -6, 0)
@@ -550,6 +717,7 @@ function AddonListUI.Setup()
     runtime.snapshot = ns.Sets.Snapshot(ns.db)
     runtime.saving = false
     runtime.selectedSetId = AddonListUI.FirstSetId()
+    runtime.enabledAtOpen = ns.Game.EnabledAmong(ns.Game.Entries())
     -- The graphs start fresh with a first sample each time the list opens.
     runtime.samples = nil
     sample()
