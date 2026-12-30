@@ -26,6 +26,12 @@ local EXAMPLES = {
     bank = true,
     except = true,
   },
+  {
+    name = "Raid focus",
+    patterns = { "^TomTom", "^WorldQuest", "^SilverDragon", "^AllTheThings" },
+    raid = true,
+    subtractive = true,
+  },
   { name = "Streaming", patterns = { "^ChatCopyPaste", "^Details_Streamer", "^OBS", "^Stream" }, off = true },
 }
 -- What the reload window shows when a raid follows a Mythic+ dungeon, as far as it's installed.
@@ -113,6 +119,7 @@ local function stageSets()
       ns.Conditions.Toggle(set, "class", example.class)
     end
     set.disabled = example.off
+    ns.Sets.SetSubtractive(set, example.subtractive)
     byName[example.name] = set
   end
   return byName

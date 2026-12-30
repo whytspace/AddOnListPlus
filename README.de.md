@@ -18,15 +18,17 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 
 ## Funktionen
 
-- **Sets** links neben der Liste. Ein Set lässt sich auf bestimmte Charaktere, Klassen, eine Fraktion, Berufe, Gilden oder nur einige ihrer Ränge, einen Stufenbereich oder einen Ort beschränken, etwa Schlachtzüge, Mythisch+ oder Tiefen – oder auf alle außer den ausgewählten. Gelten mehrere Sets, werden sie zusammengelegt.
+- **Sets** links neben der Liste. Ein Set lässt sich auf bestimmte Charaktere, Klassen, eine Fraktion, Berufe, Gilden oder nur einige ihrer Ränge, einen Stufenbereich oder einen Ort beschränken, etwa Schlachtzüge, Mythisch+ oder Tiefen – oder auf alle außer den ausgewählten.
+- **Hinzufügen oder entfernen:** Ein Set fügt seine Addons hinzu oder entfernt sie, etwa um im Schlachtzug auszuschalten, was du dort nicht brauchst. Sets gelten von oben nach unten; die Reihenfolge änderst du durch Ziehen.
+- **Die Addons deines Charakters:** Der letzte Eintrag unter deinen Sets zeigt, was sie für den Charakter ergeben, den du gerade spielst. Fahr mit der Maus über ein Addon, um zu sehen, welche Sets das entscheiden.
 - **Ausnahmen:** Schalte ein Set für den Charakter, den du gerade spielst, immer ein oder immer aus, egal was seine Bedingungen sagen.
 - **Jederzeit pausieren:** Schalte „Verwalten“ für einen Charakter aus, um seine Addons zu ändern, ohne deine Sets anzufassen. Praktisch zum Testen.
-- **Neu laden, wenn nötig:** Passen die geladenen Addons nach dem Einloggen oder einem Zonenwechsel nicht zu deinen Sets, fragt AddOn List+ nach.
+- **Neu laden, wenn nötig:** Passen die geladenen Addons nach dem Einloggen oder einem Zonenwechsel nicht zu deinen Sets, fragt AddOn List+ nach. **In Liste zeigen** öffnet die AddOn-Liste nur mit den Addons, die sich ändern.
 - **Neue Addons** landen automatisch in deinem Default-Set.
-- **Abhängigkeiten:** Aktivierst du ein Addon, kommen die Addons, die es braucht, gleich mit. Seine Module bleiben, wie du sie eingestellt hast; per Rechtsklick auf das Addon schaltest du es samt Modulen.
+- **Abhängigkeiten:** Aktivierst du ein Addon, kommen die Addons, die es braucht, gleich mit. Seine Module bleiben, wie du sie eingestellt hast; ist ein Set ausgewählt, fügst du ein Addon per Rechtsklick samt Modulen hinzu oder entfernst es. Entfernen deine Sets ein Addon, das andere brauchen, werden diese bei den Addons deines Charakters markiert.
 - **CPU-Last** für jedes geladene Addon, samt kleinem Verlauf der letzten Minute.
 - **Gruppierung** nach Kategorie, nach Set oder einfach alphabetisch.
-- **Filter** für nur aktivierte oder nur deaktivierte Addons.
+- **Filter** für aktivierte oder deaktivierte Addons, für die, die sich beim Neuladen ändern, oder für die im ausgewählten Set.
 
 ![Das Fenster zum Neuladen mit den Addons, die aktiviert und deaktiviert werden](docs/images/reload.png)
 
@@ -34,8 +36,8 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 
 1. Öffne die AddOn-Liste über das Spielmenü oder mit `/alp`.
 2. Fang mit den Addons dieses Charakters an – oder bei null.
-3. Klick auf **Neues Set**, hak die gewünschten Addons an und füg per Rechtsklick Bedingungen hinzu, wann das Set gelten soll.
-   Tipp: Mit Umschalt-Klick verschiebst du ein Addon ins ausgewählte Set und nimmst es aus allen anderen heraus. So lässt sich die Liste später leicht aufteilen.
+3. Klick auf **Neues Set**, wähle, ob es Addons hinzufügt oder entfernt, hak sie an und füg per Rechtsklick Bedingungen hinzu, wann das Set gelten soll.
+   Tipp: Per Rechtsklick auf ein Addon wählst du alle seine Sets auf einmal aus, mit Umschalt-Klick verschiebst du es ins ausgewählte Set und nimmst es aus den anderen heraus. So lässt sich die Liste später leicht aufteilen.
 
 ## Befehle
 

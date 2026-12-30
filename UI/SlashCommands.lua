@@ -30,16 +30,16 @@ local REASON_LABELS = {
 
 local function why()
   local ctx = ns.Game.Context()
-  for _, set in ipairs(ns.Sets.Sorted(ns.db)) do
+  for _, set in ipairs(ns.db.sets) do
     local matched, failed = ns.Conditions.Matches(set, ctx)
     if matched then
-      ns.Print(string.format(L["%s applies."], set.name))
+      ns.Print(string.format(L["%s applies."], ns.Sets.Label(set)))
     else
       local reasons = {}
       for index, key in ipairs(failed) do
         reasons[index] = L[REASON_LABELS[key]]
       end
-      ns.Print(string.format(L["%s doesn't apply: %s."], set.name, table.concat(reasons, ", ")))
+      ns.Print(string.format(L["%s doesn't apply: %s."], ns.Sets.Label(set), table.concat(reasons, ", ")))
     end
   end
   if not ns.Events.UsesSets() then

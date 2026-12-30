@@ -7,8 +7,13 @@ local Grouping = {}
 ns.Grouping = Grouping
 
 Grouping.MODES = { "category", "set", "none" }
--- Which add-ons the list shows.
-Grouping.SHOWN = { "all", "enabled", "disabled" }
+-- Which add-ons the list can show with the result selected, with a set selected, and while sets don't decide. "on" are
+-- the ones in the selected set, or the enabled ones otherwise; "off" are the others.
+Grouping.SHOWN = {
+  result = { "all", "on", "off", "changes" },
+  set = { "all", "on", "off" },
+  unmanaged = { "all", "on", "off" },
+}
 
 local function sortKey(entry)
   return (entry.title or entry.name):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
@@ -63,7 +68,7 @@ function Grouping.Build(mode, db, entries, matches, unsetTitle)
   end
 
   local sections, inAnySet = {}, {}
-  for _, set in ipairs(ns.Sets.Sorted(db)) do
+  for _, set in ipairs(db.sets) do
     local members = {}
     for _, entry in ipairs(shown) do
       if set.addons[entry.name] then
@@ -72,7 +77,7 @@ function Grouping.Build(mode, db, entries, matches, unsetTitle)
       end
     end
     if #members > 0 then
-      sections[#sections + 1] = { title = set.name, items = items(members) }
+      sections[#sections + 1] = { title = ns.Sets.Label(set), items = items(members) }
     end
   end
   local rest = {}

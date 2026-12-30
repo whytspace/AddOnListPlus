@@ -110,10 +110,6 @@ describe("Game", function()
     assert.are.same({ Bagnon = true }, ns.Game.Enabled(ns.Game.Catalog()))
   end)
 
-  it("tells for each row of the game's list whether it is enabled, Blizzard's own included", function()
-    assert.are.same({ true, false, false, true }, ns.Game.EnabledByIndex())
-  end)
-
   it("changes only the add-ons that differ from the target, for this character", function()
     ns.Game.Apply(ns.Game.Catalog(), { BagBrother = true })
     assert.are.same({

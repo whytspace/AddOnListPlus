@@ -27,6 +27,17 @@ function Sync.IsEmpty(changes)
   return #changes.enable == 0 and #changes.disable == 0
 end
 
+-- The changes by add-on: name -> "enable" or "disable".
+function Sync.ByName(changes)
+  local byName = {}
+  for kind, names in pairs(changes) do
+    for _, name in ipairs(names) do
+      byName[name] = kind
+    end
+  end
+  return byName
+end
+
 -- Identifies a set of changes, to recognize ones the player already answered.
 function Sync.Key(changes)
   return table.concat(changes.enable, ",") .. "|" .. table.concat(changes.disable, ",")

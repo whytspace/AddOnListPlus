@@ -2,11 +2,23 @@ local ADDON_NAME, ns = ...
 
 local L = ns.L
 
--- The list of sets on the left of the AddOn List. The selected set is the one the checkboxes edit.
+-- The sets on the left of the AddOn List, laid out like a sum with the result below. The selected set is the one the
+-- checkboxes edit.
 local SetsPanel = {}
 ns.SetsPanel = SetsPanel
 
 local ROW_HEIGHT = 34
+-- The plus, minus or equals sign left of a name.
+local SIGN_SIZE = 10
+local NAME_LEFT = 26
+-- Room for the line between the sets and the result, and below the result.
+local RESULT_GAP = 6
+local RESULT_BOTTOM = 6
+local DRAGGED_ALPHA = 0.5
+-- From a row to its tooltip, past the window's border.
+local TOOLTIP_GAP = 14
+-- How fast a long list scrolls while a set is dragged past its top or bottom.
+local DRAG_SCROLL_SPEED = 2
 -- The same alert icon the AddOn List shows next to add-ons with performance warnings.
 local ALERT_MARKUP = "|TInterface\\DialogFrame\\DialogIcon-AlertNew-16:14:14|t "
 -- Icons in the condition line under a set's name.
@@ -32,6 +44,8 @@ local SLIDER_LABEL_SPACE = 22
 local SLIDER_INSET = 26
 
 local panel
+-- The set being dragged to another place, nil otherwise.
+local dragged
 
 local MENU_ICON = 16
 -- More ticked values than this are counted instead of named.
@@ -721,6 +735,18 @@ function openMenu(owner, set, listed)
     SetsPanel.menuRoot = root
     root:CreateTitle(set.name)
     root:CreateDivider()
+    root:CreateTitle(L["Type"])
+    for _, subtractive in ipairs({ false, true }) do
+      local radio = root:CreateRadio(subtractive and L["Subtractive"] or L["Additive"], function()
+        return (set.subtractive or false) == subtractive
+      end, function()
+        ns.Sets.SetSubtractive(set, subtractive)
+        changed()
+        return reopenMenu(set, listed)
+      end)
+      ns.AddonListUI.AddMenuSign(radio, subtractive and "subtract" or "add")
+    end
+    root:CreateDivider()
     root:CreateCheckbox(L["On for all characters"], function()
       return not set.disabled
     end, function()
@@ -736,12 +762,14 @@ function openMenu(owner, set, listed)
     end
     root:CreateDivider()
     buildOverrideMenu(root, set, listed)
-    root:CreateDivider()
-    root:CreateCheckbox(L["Add new add-ons automatically"], function()
-      return set.autoAddNew
-    end, function()
-      set.autoAddNew = not set.autoAddNew
-    end)
+    if not set.subtractive then
+      root:CreateDivider()
+      root:CreateCheckbox(L["Add new add-ons automatically"], function()
+        return set.autoAddNew
+      end, function()
+        set.autoAddNew = not set.autoAddNew
+      end)
+    end
     root:CreateDivider()
     root:CreateButton(L["Rename"], function()
       StaticPopup_Show(RENAME_DIALOG, set.name, nil, set.id)
@@ -752,10 +780,27 @@ function openMenu(owner, set, listed)
   end)
 end
 
+-- Puts the tooltip left of the window, where it covers neither the sets nor the add-ons.
+local function anchorTooltip(row)
+  GameTooltip:SetOwner(row, "ANCHOR_NONE")
+  GameTooltip:SetPoint("TOPRIGHT", row, "TOPLEFT", -TOOLTIP_GAP, 0)
+end
+
 local function showRowTooltip(row)
+  if dragged then
+    return
+  end
   local set = row.set
-  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+  anchorTooltip(row)
   GameTooltip:SetText(set.name)
+  GameTooltip:AddLine(
+    set.subtractive and L["Removes selected add-ons from your character."]
+      or L["Adds selected add-ons to your character."],
+    1,
+    1,
+    1,
+    true
+  )
   local override = ns.Sets.Override(set, ns.Game.CharacterName())
   if override == "on" then
     GameTooltip:AddLine(string.format(L["Always on for %s."], ns.Game.PlayerLabel()), 0.1, 1, 0.1)
@@ -770,6 +815,7 @@ local function showRowTooltip(row)
   end
   GameTooltip:AddLine(describeConditions(set), 1, 1, 1, true)
   GameTooltip:AddLine(L["Right-click for conditions and options."], 0.6, 0.6, 0.6)
+  GameTooltip:AddLine(L["Drag to change the order."], 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 
@@ -869,51 +915,188 @@ local function summary(set)
   return (table.concat(parts):gsub("%s+$", ""))
 end
 
+-- Creates a row's regions: its sign, name, count and the line below.
+local function createRow(row)
+  row:SetHeight(ROW_HEIGHT)
+  row.Selected = row:CreateTexture(nil, "BACKGROUND")
+  row.Selected:SetAllPoints()
+  row.Selected:SetColorTexture(1, 0.82, 0, 0.28)
+  row.Marker = row:CreateTexture(nil, "BORDER")
+  row.Marker:SetPoint("TOPLEFT")
+  row.Marker:SetPoint("BOTTOMLEFT")
+  row.Marker:SetWidth(3)
+  row.Marker:SetColorTexture(1, 0.82, 0)
+  row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  row.Sign = ns.AddonListUI.CreateSign(row, SIGN_SIZE)
+  row.Sign:SetPoint("LEFT", 9, 0)
+  row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  row.Name:SetPoint("TOPLEFT", NAME_LEFT, -4)
+  row.Name:SetPoint("RIGHT", -36, 0)
+  row.Name:SetJustifyH("LEFT")
+  row.Name:SetWordWrap(false)
+  row.Count = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  row.Count:SetPoint("TOPRIGHT", -8, -5)
+  row.Summary = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+  row.Summary:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -2)
+  row.Summary:SetPoint("RIGHT", -8, 0)
+  row.Summary:SetJustifyH("LEFT")
+  row.Summary:SetWordWrap(false)
+  -- One icon tall with the text centered, so a line with icons sits where a line without them does.
+  row.Summary:SetHeight(SUMMARY_ICON)
+  row.Summary:SetJustifyV("MIDDLE")
+end
+
+local function setSelected(row, selected)
+  row.Selected:SetShown(selected)
+  row.Marker:SetShown(selected)
+end
+
+local function countOf(addons)
+  local count = 0
+  for _ in pairs(addons) do
+    count = count + 1
+  end
+  return count
+end
+
+local function selectSet(id)
+  PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+  ns.AddonListUI.Select(id)
+end
+
 local function initRow(row, set)
   if not row.Name then
-    row:SetHeight(ROW_HEIGHT)
+    createRow(row)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row.Selected = row:CreateTexture(nil, "BACKGROUND")
-    row.Selected:SetAllPoints()
-    row.Selected:SetColorTexture(1, 0.82, 0, 0.15)
-    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.Name:SetPoint("TOPLEFT", 8, -4)
-    row.Name:SetPoint("RIGHT", -36, 0)
-    row.Name:SetJustifyH("LEFT")
-    row.Name:SetWordWrap(false)
-    row.Count = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    row.Count:SetPoint("TOPRIGHT", -8, -5)
-    row.Summary = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    row.Summary:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -2)
-    row.Summary:SetPoint("RIGHT", -8, 0)
-    row.Summary:SetJustifyH("LEFT")
-    row.Summary:SetWordWrap(false)
-    -- One icon tall with the text centered, so a line with icons sits where a line without them does.
-    row.Summary:SetHeight(SUMMARY_ICON)
-    row.Summary:SetJustifyV("MIDDLE")
     row:SetScript("OnClick", function(self, button)
       if button == "RightButton" then
         openMenu(self, self.set)
       else
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-        ns.AddonListUI.Select(self.set.id)
+        selectSet(self.set.id)
       end
     end)
     row:SetScript("OnEnter", showRowTooltip)
     row:SetScript("OnLeave", GameTooltip_Hide)
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnDragStart", function(self)
+      dragged = self.set
+      self:SetAlpha(DRAGGED_ALPHA)
+      GameTooltip:Hide()
+      panel.DragWatcher:Show()
+    end)
   end
   row.set = set
+  row:SetAlpha(set == dragged and DRAGGED_ALPHA or 1)
+  -- A set that doesn't apply isn't part of the sum, so it is dimmed.
   local applies = ns.Conditions.Matches(set, ns.Game.Context())
+  row.Sign:SetKind(ns.AddonListUI.SignKind(set), not applies)
   row.Name:SetText(set.name)
   row.Name:SetFontObject(applies and "GameFontNormal" or "GameFontDisable")
-  local count = 0
-  for _ in pairs(set.addons) do
-    count = count + 1
-  end
-  row.Count:SetText(count)
+  row.Count:SetText(countOf(set.addons))
+  row.Count:SetFontObject(applies and "GameFontHighlightSmall" or "GameFontDisableSmall")
   row.Summary:SetText(summary(set))
-  row.Selected:SetShown(set == ns.AddonListUI.SelectedSet())
+  setSelected(row, set == ns.AddonListUI.SelectedSet())
+end
+
+-- The row at the bottom of the panel, below a line like under a sum: what all sets add up to for this character.
+local function createResult()
+  local row = CreateFrame("Button", nil, panel.List)
+  createRow(row)
+  row:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 4, RESULT_BOTTOM)
+  row:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, RESULT_BOTTOM)
+  row.Line = row:CreateTexture(nil, "ARTWORK")
+  row.Line:SetColorTexture(1, 0.82, 0, 0.6)
+  row.Line:SetHeight(1)
+  row.Line:SetPoint("BOTTOMLEFT", row, "TOPLEFT", 4, 2)
+  row.Line:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", -4, 2)
+  row.Sign:SetKind("result")
+  -- No count at the right, so the name has that room too.
+  row.Name:SetPoint("RIGHT", -8, 0)
+  row:SetScript("OnClick", function()
+    selectSet(nil)
+  end)
+  row:SetScript("OnEnter", function()
+    anchorTooltip(row)
+    GameTooltip:SetText(row.Name:GetText())
+    GameTooltip:AddLine(
+      string.format(L["The add-ons that load for %s with the sets that apply right now."], ns.Game.PlayerLabel()),
+      1,
+      1,
+      1,
+      true
+    )
+    if row.noneApplies then
+      GameTooltip:AddLine(
+        string.format(L["No set applies to %s. Only AddOn List+ loads."], ns.Game.PlayerLabel()),
+        1,
+        0.3,
+        0.3,
+        true
+      )
+    end
+    GameTooltip:AddLine(L["The sets are applied from top to bottom, so a lower one wins."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  row:SetScript("OnLeave", GameTooltip_Hide)
+  return row
+end
+
+local function updateResult()
+  local result = panel.Result
+  local target = ns.AddonListUI.Result().target
+  result.noneApplies = target ~= nil and #ns.Resolver.ActiveSets(ns.db, ns.Game.Context()) == 0
+  result.Name:SetText(string.format(L["%s's add-ons"], ns.Game.PlayerLabel()))
+  if result.noneApplies then
+    result.Summary:SetText(ALERT_MARKUP .. L["No set applies"])
+  elseif target then
+    result.Summary:SetText(string.format(L["%d/%d enabled"], countOf(target), #ns.runtime.catalog.names))
+  else
+    result.Summary:SetText("")
+  end
+  setSelected(result, target ~= nil and not ns.AddonListUI.SelectedSet())
+end
+
+local function updateList()
+  panel.ScrollBox:SetDataProvider(CreateDataProvider(ns.db.sets), ScrollBoxConstants.RetainScrollPosition)
+end
+
+-- The place in the list at the cursor's height; above or below the list, the first or last one.
+local function indexAtCursor(cursorY)
+  local offset = panel.ScrollBox:GetTop() - cursorY + panel.ScrollBox:GetDerivedScrollOffset()
+  return math.max(1, math.min(#ns.db.sets, math.floor(offset / ROW_HEIGHT) + 1))
+end
+
+-- While a set is dragged, it moves to the cursor's place in the list and the others make room. The mouse button is
+-- watched here, as the row where the drag began is reused for other sets.
+local function createDragWatcher()
+  local watcher = CreateFrame("Frame", nil, panel.List)
+  watcher:Hide()
+  -- Also runs when the AddOn List closes during a drag.
+  watcher:SetScript("OnHide", function()
+    watcher:Hide()
+    dragged = nil
+  end)
+  watcher:SetScript("OnUpdate", function(_, elapsed)
+    if not IsMouseButtonDown("LeftButton") then
+      watcher:Hide()
+      ns.AddonListUI.ApplyEdits()
+      return
+    end
+    local scrollBox = panel.ScrollBox
+    local _, cursorY = GetCursorPosition()
+    cursorY = cursorY / scrollBox:GetEffectiveScale()
+    if cursorY > scrollBox:GetTop() then
+      scrollBox:ScrollDecrease(elapsed * DRAG_SCROLL_SPEED)
+    elseif cursorY < scrollBox:GetBottom() then
+      scrollBox:ScrollIncrease(elapsed * DRAG_SCROLL_SPEED)
+    end
+    local index = indexAtCursor(cursorY)
+    if ns.db.sets[index] ~= dragged then
+      ns.Sets.MoveTo(ns.db, dragged.id, index)
+      updateList()
+    end
+  end)
+  return watcher
 end
 
 -- Choices for the first set at setup: key, title, description and the add-ons it takes.
@@ -949,23 +1132,24 @@ end
 
 local OPTION_GAP = 14
 
-local function updateSetup(setup)
-  setup.choices = setupChoices()
-  for index, option in ipairs(setup.options) do
-    local choice = setup.choices[index]
+-- Shows the choices of `group` in its radio options; group.GetChoices returns their titles and descriptions.
+local function updateOptions(group)
+  group.choices = group.GetChoices()
+  for index, option in ipairs(group.options) do
+    local choice = group.choices[index]
     option.Title:SetText(choice.title)
     option.Description:SetText(choice.description)
-    option.Radio:SetChecked(index == setup.selected)
+    option.Radio:SetChecked(index == group.selected)
     -- Each option is as tall as its text, so the gap after a one-line and a two-line description is the same.
     option:SetHeight(option.Title:GetStringHeight() + 3 + option.Description:GetStringHeight())
   end
 end
 
 -- One radio option: a short title with a description below; the whole row selects it.
-local function createOption(setup, index, anchor)
-  local option = CreateFrame("Button", nil, setup)
+local function createOption(group, index, anchor)
+  local option = CreateFrame("Button", nil, group)
   option:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -OPTION_GAP)
-  option:SetPoint("RIGHT", setup, "RIGHT")
+  option:SetPoint("RIGHT", group, "RIGHT")
   option.Radio = CreateFrame("CheckButton", nil, option, "UIRadioButtonTemplate")
   option.Radio:SetPoint("TOPLEFT", 0, -1)
   option.Title = option:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -978,8 +1162,8 @@ local function createOption(setup, index, anchor)
   option.Description:SetJustifyH("LEFT")
   local function select()
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-    setup.selected = index
-    updateSetup(setup)
+    group.selected = index
+    updateOptions(group)
   end
   option:SetScript("OnClick", select)
   option.Radio:SetScript("OnClick", select)
@@ -1005,6 +1189,7 @@ local function createSetup()
     L["Which add-ons should all your characters use? This becomes your Default set, and you can change it anytime."]
   )
 
+  setup.GetChoices = setupChoices
   setup.options = {}
   local anchor = text
   for index = 1, 3 do
@@ -1044,69 +1229,6 @@ end
 
 local UNMANAGED_ALPHA = 0.35
 local MANAGE_CHECK = 20
-local LEGEND_BOTTOM = 8
-local LEGEND_CHECK = 14
--- Blizzard's AddOn List title colors for add-ons that load and that don't.
-local LOADS_COLOR = { 1, 0.78, 0 }
-local NO_LOAD_COLOR = { 0.5, 0.5, 0.5 }
-
--- Space above a legend line: more above the first name line and the first check line.
-local function legendGap(index)
-  return (index == 1 or index == 3) and 6 or 2
-end
-
--- One legend line: its label in `color`, or after a checkbox drawn like the AddOn List's, with a gold or silver check.
-local function legendLine(legend, text, color, check)
-  local line = CreateFrame("Frame", nil, legend)
-  line.Label = line:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  line.Label:SetJustifyH("LEFT")
-  line.Label:SetText(text)
-  if color then
-    line.Label:SetTextColor(unpack(color))
-    line.Label:SetPoint("LEFT")
-  else
-    line.Box = line:CreateTexture(nil, "ARTWORK")
-    line.Box:SetAtlas("checkbox-minimal")
-    line.Box:SetSize(LEGEND_CHECK, LEGEND_CHECK)
-    line.Box:SetPoint("LEFT")
-    if check then
-      local mark = line:CreateTexture(nil, "OVERLAY")
-      mark:SetAtlas("checkmark-minimal")
-      mark:SetAllPoints(line.Box)
-      mark:SetDesaturated(check == "other")
-    end
-    line.Label:SetPoint("LEFT", line.Box, "RIGHT", 4, 0)
-  end
-  line.Label:SetPoint("RIGHT")
-  return line
-end
-
--- What the AddOn List's name colors and checks mean, at the bottom of the panel.
-local function createLegend()
-  local legend = CreateFrame("Frame", nil, panel.List)
-  legend:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, LEGEND_BOTTOM)
-  legend:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
-  legend.Divider = legend:CreateTexture(nil, "ARTWORK")
-  legend.Divider:SetColorTexture(1, 1, 1, 0.15)
-  legend.Divider:SetHeight(1)
-  legend.Divider:SetPoint("TOPLEFT")
-  legend.Divider:SetPoint("TOPRIGHT")
-  legend.Lines = {
-    legendLine(legend, L["Loads for this character"], LOADS_COLOR),
-    legendLine(legend, L["Doesn't load for this character"], NO_LOAD_COLOR),
-    legendLine(legend, L["In the selected set"], nil, "selected"),
-    legendLine(legend, L["In another set"], nil, "other"),
-    legendLine(legend, L["In no set"]),
-  }
-  local previous = legend.Divider
-  for index, line in ipairs(legend.Lines) do
-    line:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -legendGap(index))
-    line:SetPoint("RIGHT", legend, "RIGHT")
-    previous = line
-  end
-  return legend
-end
-
 -- The checkbox at the top of the panel: whether the sets decide this character's add-ons.
 local function createManage()
   local manage = CreateFrame("Frame", nil, panel.List)
@@ -1148,22 +1270,10 @@ local function updateManage(managed)
   manage.Note:SetText(managed and L["Untick to pause your sets."] or L["Your sets are paused. Tick to resume."])
   manage:SetHeight(MANAGE_CHECK + 4 + manage.Note:GetStringHeight() + 7)
   panel.Cover:SetShown(not managed)
-  for _, region in ipairs({ panel.ListArea, panel.ScrollBox, panel.ScrollBar, panel.Legend }) do
+  for _, region in ipairs({ panel.ListArea, panel.ScrollBox, panel.ScrollBar, panel.Result }) do
     region:SetAlpha(managed and 1 or UNMANAGED_ALPHA)
   end
   panel.NewButton:SetEnabled(managed)
-end
-
--- Sizes the legend's lines to their wrapped text and returns the legend's height.
-local function layoutLegend(legend)
-  local height = 0
-  for index, line in ipairs(legend.Lines) do
-    local lineHeight = math.max(line.Label:GetStringHeight(), line.Box and LEGEND_CHECK or 0)
-    line:SetHeight(lineHeight)
-    height = height + lineHeight + legendGap(index)
-  end
-  legend:SetHeight(height + 1)
-  return height + 1
 end
 
 function SetsPanel.Refresh()
@@ -1174,52 +1284,122 @@ function SetsPanel.Refresh()
   panel.Setup:SetShown(not setUp)
   panel.List:SetShown(setUp)
   if not setUp then
-    updateSetup(panel.Setup)
+    updateOptions(panel.Setup)
     return
   end
   local managed = ns.Events.UsesSets()
   updateManage(managed)
-  local noneApplies = managed and #ns.Resolver.ActiveSets(ns.db, ns.Game.Context()) == 0
-  panel.Alert:SetShown(noneApplies)
-  panel.Alert:SetText(
-    ALERT_MARKUP .. string.format(L["No set applies to %s. Only AddOn List+ loads."], (UnitName("player")))
-  )
-  local bottom = LEGEND_BOTTOM + layoutLegend(panel.Legend) + 6
-  if noneApplies then
-    bottom = bottom + panel.Alert:GetStringHeight() + 8
-  end
-  panel.ListArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, bottom)
-
-  local provider = CreateDataProvider()
-  for _, set in ipairs(ns.Sets.Sorted(ns.db)) do
-    provider:Insert(set)
-  end
-  panel.ScrollBox:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
+  updateResult()
+  updateList()
 end
 
 local function editBoxOf(dialog)
   return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox or dialog.EditBox
 end
 
+local NEW_SET_WIDTH = 290
+-- Space between the last option and the window's buttons, on top of the game's own.
+local NEW_SET_BOTTOM = 14
+local NAME_BOX_HEIGHT = 22
+
+-- Creates the set from the window's name and type, unless the name is empty, with the add-on it was opened for.
+local function acceptNewSet()
+  local form = panel.NewSetForm
+  local name = form.Name:GetText()
+  if name:match("%S") then
+    local set = ns.Sets.Create(ns.db, name:match("^%s*(.-)%s*$"))
+    ns.Sets.SetSubtractive(set, form.selected == 2)
+    if form.addon then
+      ns.AddonListUI.SetIncluded(set, form.addon, true)
+      ns.Events.Apply()
+    end
+    ns.AddonListUI.Select(set.id)
+  end
+end
+
+local function hideNewSetDialog()
+  StaticPopup_Hide(NEW_DIALOG)
+end
+
+-- The name and type of a new set, for the window behind New set. The game's own edit box always comes last, so the form
+-- has its own.
+local function createNewSetForm()
+  local form = CreateFrame("Frame", nil, UIParent)
+  form:Hide()
+  form:SetWidth(NEW_SET_WIDTH)
+  form.Name = CreateFrame("EditBox", nil, form, "InputBoxTemplate")
+  form.Name:SetAutoFocus(false)
+  form.Name:SetHeight(NAME_BOX_HEIGHT)
+  -- The template draws its border a little outside the box.
+  form.Name:SetPoint("TOPLEFT", 6, -4)
+  form.Name:SetPoint("RIGHT", -2, 0)
+  form.Name:SetScript("OnEnterPressed", function()
+    acceptNewSet()
+    hideNewSetDialog()
+  end)
+  form.Name:SetScript("OnEscapePressed", hideNewSetDialog)
+  form.GetChoices = function()
+    return {
+      { title = L["Additive"], description = L["Adds selected add-ons to your character."] },
+      { title = L["Subtractive"], description = L["Removes selected add-ons from your character."] },
+    }
+  end
+  -- Looks like the window's own text above the name.
+  form.Heading = form:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  form.Heading:SetPoint("TOPLEFT", 0, -NAME_BOX_HEIGHT - 4 - OPTION_GAP)
+  form.Heading:SetWidth(NEW_SET_WIDTH)
+  form.Heading:SetText(L["Type:"])
+  local anchor = form.Heading
+  form.options = {}
+  for index, kind in ipairs({ "add", "subtract" }) do
+    local option = createOption(form, index, anchor)
+    option.Sign = ns.AddonListUI.CreateSign(option, SIGN_SIZE)
+    option.Sign:SetPoint("LEFT", option.Radio, "RIGHT", 6, 0)
+    option.Sign:SetKind(kind)
+    local left = SIGN_SIZE + 12
+    option.Title:SetPoint("TOPLEFT", option.Radio, "TOPRIGHT", left, 0)
+    -- With a width of its own the text wraps, and has its full height, before the window lays out the form.
+    option.Description:ClearAllPoints()
+    option.Description:SetPoint("TOPLEFT", option.Title, "BOTTOMLEFT", 0, -3)
+    option.Description:SetWidth(NEW_SET_WIDTH - option.Radio:GetWidth() - left)
+    form.options[index] = option
+    anchor = option
+  end
+  return form
+end
+
+-- Asks for a new set's name and type. The set starts with `addon` if given.
+function SetsPanel.ShowNewSetDialog(addon)
+  -- An open one lets go of the form and hides it, which Classic doesn't undo when it shows it again.
+  hideNewSetDialog()
+  local form = panel.NewSetForm
+  form.selected = 1
+  form.addon = addon
+  form.Name:SetText("")
+  form:SetParent(UIParent)
+  form:ClearAllPoints()
+  form:SetPoint("CENTER")
+  form:Show()
+  updateOptions(form)
+  local height = NAME_BOX_HEIGHT + 4 + OPTION_GAP + form.Heading:GetStringHeight()
+  for _, option in ipairs(form.options) do
+    height = height + OPTION_GAP + option:GetHeight()
+  end
+  form:SetHeight(height + NEW_SET_BOTTOM)
+  if StaticPopup_Show(NEW_DIALOG, nil, nil, nil, form) then
+    form.Name:SetFocus()
+  else
+    -- The game can't show another window right now.
+    form:Hide()
+  end
+end
+
 local function setupDialogs()
   StaticPopupDialogs[NEW_DIALOG] = {
-    text = L["Name of the new set:"],
-    button1 = ACCEPT,
+    text = L["Name:"],
+    button1 = L["Create Set"],
     button2 = CANCEL,
-    hasEditBox = 1,
-    OnAccept = function(dialog)
-      local name = editBoxOf(dialog):GetText()
-      if name:match("%S") then
-        local set = ns.Sets.Create(ns.db, name:match("^%s*(.-)%s*$"))
-        ns.AddonListUI.Select(set.id)
-      end
-    end,
-    EditBoxOnEnterPressed = function(editBox)
-      local dialog = editBox:GetParent()
-      StaticPopupDialogs[NEW_DIALOG].OnAccept(dialog)
-      dialog:Hide()
-    end,
-    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
+    OnAccept = acceptNewSet,
     timeout = 0,
     whileDead = 1,
     hideOnEscape = 1,
@@ -1260,7 +1440,7 @@ local function setupDialogs()
     button2 = CANCEL,
     OnAccept = function(_, id)
       ns.Sets.Delete(ns.db, id)
-      ns.AddonListUI.Select(ns.AddonListUI.FirstSetId())
+      ns.AddonListUI.Select(nil)
       changed()
     end,
     timeout = 0,
@@ -1292,22 +1472,17 @@ function SetsPanel.Setup()
   newButton:SetPoint("BOTTOMLEFT", AddonList, "BOTTOMLEFT", 7, 4)
   newButton:SetText(L["New set"])
   newButton:SetScript("OnClick", function()
-    StaticPopup_Show(NEW_DIALOG)
+    SetsPanel.ShowNewSetDialog()
   end)
   panel.NewButton = newButton
+  panel.NewSetForm = createNewSetForm()
 
-  -- The list's area below the checkbox; it ends above the legend, and above the alert while the alert shows.
+  -- The list's area below the checkbox, down to the result.
   panel.ListArea = CreateFrame("Frame", nil, panel.List)
-  panel.ListArea:SetPoint("TOPLEFT", panel.Manage, "BOTTOMLEFT", -6, -4)
-  panel.ListArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, 6)
+  panel.ListArea:SetPoint("TOPLEFT", panel.Manage, "BOTTOMLEFT", -6, -10)
+  panel.ListArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, RESULT_BOTTOM + ROW_HEIGHT + RESULT_GAP)
 
-  panel.Legend = createLegend()
-
-  -- Shown when no set applies to this character.
-  panel.Alert = panel.List:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  panel.Alert:SetPoint("BOTTOMLEFT", panel.Legend, "TOPLEFT", 0, 8)
-  panel.Alert:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
-  panel.Alert:SetJustifyH("LEFT")
+  panel.Result = createResult()
 
   panel.ScrollBox = CreateFrame("Frame", nil, panel.List, "WowScrollBoxList")
   panel.ScrollBox:SetPoint("TOPLEFT", panel.ListArea, "TOPLEFT")
@@ -1328,6 +1503,8 @@ function SetsPanel.Setup()
     { top, CreateAnchor("BOTTOMRIGHT", panel.ListArea, "BOTTOMRIGHT", -18, 0) },
     { top, CreateAnchor("BOTTOMRIGHT", panel.ListArea, "BOTTOMRIGHT") }
   )
+
+  panel.DragWatcher = createDragWatcher()
 
   -- Takes the clicks on the sets while this character isn't managed.
   panel.Cover = CreateFrame("Frame", nil, panel.List)

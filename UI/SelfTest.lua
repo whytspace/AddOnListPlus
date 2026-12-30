@@ -264,12 +264,12 @@ TESTS[#TESTS + 1] = {
   end,
 }
 
--- Whether each row left in the list is as `enabled` says or has such a row below it, and how many rows there are.
-local function rowsMatch(enabled)
+-- Whether each row left in the list `fits` or has such a row below it, and how many rows there are.
+local function rowsMatch(fits)
   local rows, matching = 0, true
   local function visit(node)
     local index = node:GetData().addonIndex
-    local matches = index ~= nil and ns.Game.IsEnabled(index) == enabled
+    local matches = index ~= nil and fits(C_AddOns.GetAddOnName(index)) == true
     for _, child in ipairs(node:GetNodes()) do
       matches = visit(child) or matches
     end
@@ -283,6 +283,125 @@ local function rowsMatch(enabled)
   return matching, rows
 end
 
+local function isEnabled(name)
+  return ns.Game.IsEnabled(name)
+end
+
+local function isDisabled(name)
+  return not ns.Game.IsEnabled(name)
+end
+
+-- The first visible row of an installed add-on other than this one, and the add-on's name.
+local function anyRow()
+  local row, name
+  AddonList.ScrollBox:ForEachFrame(function(frame)
+    local addon = frame.Enabled and C_AddOns.GetAddOnName(frame:GetID())
+    if not row and addon and addon ~= ADDON_NAME and runtime.catalog.byName[addon] then
+      row, name = frame, addon
+    end
+  end)
+  return row, name
+end
+
+TESTS[#TESTS + 1] = {
+  "Adding and removing",
+  function()
+    local set = showMenu()
+    local name = next(set.addons)
+    local panel = AddOnListPlusSetsPanel
+    check("the list opens on the result", not ns.AddonListUI.SelectedSet() and panel.Result.Marker:IsShown())
+    check("the result has the set's add-on", ns.AddonListUI.Result().target[name])
+    clickRoot(L["Subtractive"])
+    check("the set is subtractive", set.subtractive)
+    check("the result lacks its add-on", not ns.AddonListUI.Result().target[name] and isDisabled(name))
+    check("it can't take new add-ons", not find(ns.SetsPanel.menuRoot, L["Add new add-ons automatically"]))
+    clickRoot(L["Additive"])
+    check("the result has its add-on again", ns.AddonListUI.Result().target[name] and isEnabled(name))
+    check("the sets end above the result", panel.ListArea:GetBottom() >= panel.Result:GetTop())
+  end,
+}
+
+TESTS[#TESTS + 1] = {
+  "New set",
+  function()
+    ShowUIPanel(AddonList)
+    wait()
+    local panel = AddOnListPlusSetsPanel
+    local form = panel.NewSetForm
+    -- Creates a set through the window, after picking an option if one is given.
+    local function create(name, option)
+      panel.NewButton:Click()
+      wait()
+      check("the form shows", form:IsVisible())
+      check("adding is preselected", form.options[1].Radio:GetChecked() and not form.options[2].Radio:GetChecked())
+      local dialog = form:GetParent()
+      check("the name comes before the type", form.Name:GetBottom() >= form.options[1]:GetTop())
+      local gap = form.options[2].Description:GetBottom() - dialog:GetButton1():GetTop()
+      check("the last option has room above the buttons", gap >= 14, string.format("%.1f", gap))
+      if option then
+        form.options[option]:Click()
+      end
+      form.Name:SetText(name)
+      dialog:GetButton1():Click()
+      wait()
+      return ns.Sets.FindByName(ns.db, name)
+    end
+    local less = create("Self-test less", 2)
+    check("the set removes add-ons", less and less.subtractive)
+    check("the new set is selected", ns.AddonListUI.SelectedSet() == less)
+    local more = create("Self-test more")
+    check("the next set adds add-ons", more and not more.subtractive)
+    check("a new set is empty", more and not next(more.addons))
+    ns.AddonListUI.Select(nil)
+    wait()
+    local row, name = anyRow()
+    row:Click("RightButton")
+    wait()
+    click(find(ns.AddonListUI.menuRoot, L["Add to new set"]), "Add to new set")
+    form.Name:SetText("Self-test add-on")
+    form:GetParent():GetButton1():Click()
+    wait()
+    local with = ns.Sets.FindByName(ns.db, "Self-test add-on")
+    check("Add to new set creates the set with the add-on", with and with.addons[name])
+    -- Pressing the button again while the window is open.
+    panel.NewButton:Click()
+    panel.NewButton:Click()
+    wait()
+    check("the form survives a second click", form:IsVisible())
+    form:GetParent():Hide()
+  end,
+}
+
+TESTS[#TESTS + 1] = {
+  "Rows",
+  function()
+    ShowUIPanel(AddonList)
+    wait()
+    local set = ns.Sets.FindByName(ns.db, SET_NAME)
+    local row, name = anyRow()
+    local listed, checked = set.addons[name], row.Enabled:GetChecked()
+    row.Enabled:Click()
+    check("a click in the result changes nothing", row.Enabled:GetChecked() == checked and set.addons[name] == listed)
+    wait()
+    check("a click in the result opens the row menu", openMenu() ~= nil)
+    Menu.GetManager():CloseMenus()
+    row:Click("RightButton")
+    wait()
+    click(find(ns.AddonListUI.menuRoot, SET_NAME, true), SET_NAME)
+    check("the row menu changes a set", set.addons[name] ~= listed)
+    check("the row menu stays open", openMenu() ~= nil)
+    Menu.GetManager():CloseMenus()
+    ns.AddonListUI.Select(set.id)
+    wait()
+    row, name = anyRow()
+    listed = set.addons[name]
+    check("the sign marks the set's add-ons", row.alpSign:IsShown() == (listed == true))
+    row.Enabled:Click()
+    wait()
+    check("a click changes the selected set", set.addons[name] ~= listed)
+  end,
+}
+
 TESTS[#TESTS + 1] = {
   "Filter",
   function()
@@ -292,14 +411,25 @@ TESTS[#TESTS + 1] = {
       ns.db.settings.groupBy = mode
       ns.AddonListUI.SetShow("all")
       wait()
-      all = select(2, rowsMatch(true))
-      ns.AddonListUI.SetShow("enabled")
+      all = select(2, rowsMatch(isEnabled))
+      ns.AddonListUI.SetShow("on")
       wait()
-      local matching, rows = rowsMatch(true)
+      local matching, rows = rowsMatch(isEnabled)
       check("enabled only, grouping " .. mode, matching and rows > 0 and rows <= all, rows .. " of " .. all)
-      ns.AddonListUI.SetShow("disabled")
+      ns.AddonListUI.SetShow("off")
       wait()
-      check("disabled only, grouping " .. mode, (rowsMatch(false)))
+      check("disabled only, grouping " .. mode, (rowsMatch(isDisabled)))
+      local set = ns.Sets.FindByName(ns.db, SET_NAME)
+      ns.AddonListUI.Select(set.id)
+      ns.AddonListUI.SetShow("on")
+      wait()
+      matching, rows = rowsMatch(function(name)
+        return set.addons[name]
+      end)
+      check("in this set, grouping " .. mode, matching and rows > 0)
+      ns.AddonListUI.Select(nil)
+      wait()
+      check("the result keeps its own filter, grouping " .. mode, (rowsMatch(isDisabled)))
     end
     check(
       "the filter doesn't cover the search box",
@@ -308,7 +438,7 @@ TESTS[#TESTS + 1] = {
     closeList()
     ShowUIPanel(AddonList)
     wait()
-    check("reopening shows all add-ons", select(2, rowsMatch(true)) == all)
+    check("reopening shows all add-ons", select(2, rowsMatch(isEnabled)) == all)
   end,
 }
 
@@ -321,6 +451,16 @@ TESTS[#TESTS + 1] = {
     local prompt = AddOnListPlusPrompt
     check("it opens when add-ons differ", prompt and prompt:IsShown())
     check("it has no hint while a set applies", not prompt.Hint:IsShown())
+    prompt.List:Click()
+    wait()
+    local changes = ns.Sync.ByName(ns.Events.PendingChanges())
+    local matching, rows = rowsMatch(function(name)
+      return changes[name] ~= nil
+    end)
+    check("Show in list shows only the changes", AddonList:IsShown() and matching and rows > 0)
+    closeList()
+    wait()
+    check("it comes back when the list closes", prompt:IsShown())
     prompt.Later:Click()
     ns.Events.Check(false)
     wait()
@@ -332,8 +472,8 @@ TESTS[#TESTS + 1] = {
     check("it explains that no set applies", prompt.Hint:IsShown())
     check(
       "the text buttons don't overlap",
-      prompt.Stop:GetRight() < prompt.Reload:GetLeft(),
-      string.format("%.1f, %.1f", prompt.Stop:GetRight(), prompt.Reload:GetLeft())
+      prompt.Stop:GetRight() < prompt.List:GetLeft(),
+      string.format("%.1f, %.1f", prompt.Stop:GetRight(), prompt.List:GetLeft())
     )
     prompt.Stop:Click()
     ns.Events.Check(false)
@@ -357,10 +497,10 @@ local function testTexts(locale)
     check("at least three sets are visible", panel.ListArea:GetHeight() >= 100, tostring(panel.ListArea:GetHeight()))
     for _, key in ipairs({ "On for %s", "Off for %s" }) do
       local width = textWidth(string.format(L[key], name), "GameFontDisableSmall")
-      check(key .. " fits below a set", width <= panel.ListArea:GetWidth() - 16, tostring(width))
+      check(key .. " fits below a set", width <= panel.ListArea:GetWidth() - 34, tostring(width))
     end
     local stop = textWidth(string.format(L["Don't manage %s"], name), "GameFontDisableSmall")
-    -- The reload window is 420 wide, with 200 for its two buttons.
+    -- The reload window is 530 wide, with 310 for its three buttons.
     check("Don't manage fits in the reload window", stop + 16 < 220, tostring(stop))
   end
 end

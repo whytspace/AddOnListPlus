@@ -13,7 +13,7 @@ function Events.UsesSets()
   return ns.Sets.IsSetUp(ns.db) and ns.Sets.IsManaged(ns.db, ns.Game.CharacterName())
 end
 
--- What the sets want right now, with reasons; nil when they don't decide this character's add-ons.
+-- What the sets want right now (name -> true); nil when they don't decide this character's add-ons.
 function Events.Target()
   if not Events.UsesSets() then
     return nil
@@ -82,6 +82,14 @@ local function rememberGuild()
   end
 end
 
+-- Shows the reload window if the running add-ons don't match the sets.
+function Events.PromptChanges()
+  local changes = Events.PendingChanges()
+  if not ns.Sync.IsEmpty(changes) then
+    ns.Prompt.Show(changes, #ns.Resolver.ActiveSets(ns.db, ns.Game.Context()) == 0)
+  end
+end
+
 -- Compares sets and running add-ons and reports a mismatch. `explicit` (from /alp sync) always shows the result.
 function Events.Check(explicit)
   -- A guild that hasn't loaded yet checks again on PLAYER_GUILD_UPDATE or INITIAL_CLUBS_LOADED.
@@ -130,7 +138,7 @@ function Events.Check(explicit)
       ns.Print(L["your add-ons don't match your sets. /alp sync to reload."] .. "\n" .. summary)
     end
   else
-    ns.Prompt.Show(changes, #ns.Resolver.ActiveSets(ns.db, ns.Game.Context()) == 0)
+    Events.PromptChanges()
   end
 end
 

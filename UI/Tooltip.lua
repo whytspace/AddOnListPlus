@@ -10,19 +10,12 @@ local runtime = ns.runtime
 
 local LEVEL_NAMES = { "Very low", "Low", "Moderate", "High", "Very high" }
 
--- With `highlight` (hovering the checkbox), the selected set is green.
-local function setsLine(name, highlight)
+-- The sets that list the add-on in the order they apply, as "+ Default, – Raid".
+local function setsLine(name)
   local ctx = ns.Game.Context()
-  local selected = highlight and ns.AddonListUI.SelectedSet()
   local parts = {}
   for _, set in ipairs(ns.Sets.Containing(ns.db, name)) do
-    if set == selected then
-      parts[#parts + 1] = GREEN_FONT_COLOR:WrapTextInColorCode(set.name)
-    elseif ns.Conditions.Matches(set, ctx) then
-      parts[#parts + 1] = set.name
-    else
-      parts[#parts + 1] = GRAY_FONT_COLOR:WrapTextInColorCode(string.format(L["%s (doesn't apply)"], set.name))
-    end
+    parts[#parts + 1] = ns.AddonListUI.SetLabel(set, ctx)
   end
   if #parts > 0 then
     return string.format(L["Sets: %s"], table.concat(parts, ", "))
@@ -36,16 +29,32 @@ local function buildLines(name, highlight)
   local function add(text, r, g, b, wrap)
     lines[#lines + 1] = { text, r, g, b, wrap }
   end
+  add(setsLine(name), 1, 1, 1, true)
+  local target = ns.AddonListUI.Result().target
+  if target then
+    local player = UnitName("player")
+    if name == ADDON_NAME then
+      add(L["Always loads"], 1, 0.82, 0)
+    elseif not target[name] then
+      add(string.format(L["Doesn't load for %s"], player), 1, 0.82, 0)
+    else
+      local missing = ns.Resolver.MissingDeps(runtime.catalog, target, name)
+      if #missing > 0 then
+        add(string.format(L["Can't load without %s"], table.concat(missing, ", ")), 1, 0.3, 0.3, true)
+      else
+        add(string.format(L["Loads for %s"], player), 1, 0.82, 0)
+      end
+    end
+  end
   if highlight then
-    -- Gold, like a heading: hovering the checkbox is about the sets.
-    add(setsLine(name, true), 1, 0.82, 0, true)
     local set = ns.AddonListUI.SelectedSet()
     if set then
-      add(string.format(L["Click: add to or remove from %s"], set.name), 0.6, 0.6, 0.6, true)
-      add(string.format(L["Shift-click: only in %s"], set.name), 0.6, 0.6, 0.6, true)
+      add(string.format(L["Click: add to or remove from %s"], ns.Sets.Label(set)), 0.6, 0.6, 0.6, true)
     end
-  else
-    add(setsLine(name), 1, 1, 1, true)
+    if set and not set.subtractive then
+      add(string.format(L["Shift-click: move to %s"], ns.Sets.Label(set)), 0.6, 0.6, 0.6, true)
+    end
+    add(set and L["Right-click: choose its sets"] or L["Click: choose its sets"], 0.6, 0.6, 0.6, true)
   end
 
   local share = C_AddOns.IsAddOnLoaded(name) and ns.Performance.SessionShare(name)

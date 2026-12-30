@@ -38,7 +38,7 @@ describe("Grouping", function()
     raid.addons = { BigWigs = true, BigWigs_Core = true }
     ns.Sets.Create(db, "Empty")
     local sections = ns.Grouping.Build("set", db, entries, nil, "Not in a set")
-    assert.are.same({ "Default", "Raid", "Not in a set" }, {
+    assert.are.same({ "+ Default", "+ Raid", "Not in a set" }, {
       sections[1].title,
       sections[2].title,
       sections[3].title,

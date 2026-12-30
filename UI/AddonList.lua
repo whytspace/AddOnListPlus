@@ -2,8 +2,8 @@ local ADDON_NAME, ns = ...
 
 local L = ns.L
 
--- Hooks into the game's AddOn List: its checkboxes edit the selected set, a gray check marks add-ons another set
--- includes, and a bar on the right shows each add-on's performance impact.
+-- Hooks into the game's AddOn List: its checkboxes edit the selected set or show the result of all sets, and a bar on
+-- the right shows each add-on's performance impact.
 local AddonListUI = {}
 ns.AddonListUI = AddonListUI
 
@@ -25,19 +25,158 @@ local GRAPH_MIN_SCALE = 0.002
 local VALUE_WIDTH = 40
 local SAMPLE_INTERVAL = 1
 
+-- The set the checkboxes edit; nil while the result is selected.
 function AddonListUI.SelectedSet()
-  local db = ns.db
-  return ns.Sets.Find(db, runtime.selectedSetId) or ns.Sets.Sorted(db)[1]
+  return ns.Sets.Find(ns.db, runtime.selectedSetId)
 end
 
--- The set selected when the list opens: the first by name, nil while there are none.
-function AddonListUI.FirstSetId()
-  local first = ns.Sets.Sorted(ns.db)[1]
-  return first and first.id
+local SIGN_THICKNESS = 2
+local SIGN_COLORS = {
+  add = { 0.3, 0.9, 0.3 },
+  subtract = { 1, 0.35, 0.3 },
+  result = { 1, 0.82, 0 },
+}
+local SIGN_DIMMED = { 0.5, 0.5, 0.5 }
+
+-- The bars that make up each sign, as { width, height, offset from the middle }. Signs are drawn, as WoW's fonts have
+-- thin and uneven ones.
+local function signBars(kind, size)
+  if kind == "add" then
+    return { { size, SIGN_THICKNESS, 0 }, { SIGN_THICKNESS, size, 0 } }
+  elseif kind == "subtract" then
+    return { { size, SIGN_THICKNESS, 0 } }
+  end
+  return { { size, SIGN_THICKNESS, 2 }, { size, SIGN_THICKNESS, -2 } }
 end
 
+local function signColor(kind, dimmed)
+  return unpack(dimmed and SIGN_DIMMED or SIGN_COLORS[kind])
+end
+
+-- A plus, minus or equals sign.
+function AddonListUI.CreateSign(parent, size)
+  local sign = CreateFrame("Frame", nil, parent)
+  sign:SetSize(size, size)
+  local textures = { sign:CreateTexture(nil, "OVERLAY"), sign:CreateTexture(nil, "OVERLAY") }
+  -- `kind` is "add", "subtract" or "result"; `dimmed` draws it gray.
+  function sign:SetKind(kind, dimmed)
+    local bars = signBars(kind, size)
+    for index, texture in ipairs(textures) do
+      local bar = bars[index]
+      texture:SetShown(bar ~= nil)
+      if bar then
+        texture:SetSize(bar[1], bar[2])
+        texture:SetPoint("CENTER", 0, bar[3])
+        texture:SetColorTexture(signColor(kind, dimmed))
+      end
+    end
+  end
+  return sign
+end
+
+local MENU_SIGN_SIZE = 10
+-- Leading spaces make room for the sign, so the menu counts it into its width.
+local MENU_SIGN_ROOM = "     "
+
+-- Puts a sign in front of a menu entry's text.
+function AddonListUI.AddMenuSign(element, kind, dimmed)
+  element:AddInitializer(function(button)
+    local text = button.fontString
+    text:SetText(MENU_SIGN_ROOM .. text:GetText())
+    for _, bar in ipairs(signBars(kind, MENU_SIGN_SIZE)) do
+      local texture = button:AttachTexture()
+      texture:SetSize(bar[1], bar[2])
+      texture:SetPoint("CENTER", text, "LEFT", MENU_SIGN_SIZE / 2, bar[3])
+      texture:SetColorTexture(signColor(kind, dimmed))
+    end
+  end)
+end
+
+function AddonListUI.SignKind(set)
+  return set.subtractive and "subtract" or "add"
+end
+
+-- "+ Raid" in green or "– Raid" in red; gray with a note when the set doesn't apply.
+function AddonListUI.SetLabel(set, ctx)
+  if not ns.Conditions.Matches(set, ctx) then
+    return GRAY_FONT_COLOR:WrapTextInColorCode(string.format(L["%s (doesn't apply)"], ns.Sets.Label(set)))
+  end
+  return (set.subtractive and RED_FONT_COLOR or GREEN_FONT_COLOR):WrapTextInColorCode(ns.Sets.Label(set))
+end
+
+-- What the sets add up to and what a reload would change: { target, changes }. Kept until the next refresh, and only
+-- while the list is open.
+local result
+
+function AddonListUI.Result()
+  if result then
+    return result
+  end
+  local current = { target = ns.Events.Target(), changes = ns.Sync.ByName(ns.Events.PendingChanges()) }
+  if AddonList:IsShown() then
+    result = current
+  end
+  return current
+end
+
+-- What the list shows: the "result", a "set", or an "unmanaged" character's add-ons.
+local function currentView()
+  if not ns.Events.UsesSets() then
+    return "unmanaged"
+  end
+  return AddonListUI.SelectedSet() and "set" or "result"
+end
+
+-- Which add-ons each view shows, one of its ns.Grouping.SHOWN; back to all when the list closes.
+local show
+local function resetShow()
+  show = { result = "all", set = "all", unmanaged = "all" }
+end
+resetShow()
+-- The rows the filter keeps (add-on index -> true), taken when the filter, the grouping or the set is picked, so rows
+-- stay while their checkboxes change.
+local kept = {}
+
+local function updateKept()
+  local view = currentView()
+  local shown = show[view]
+  local set = view == "set" and AddonListUI.SelectedSet()
+  local changes = AddonListUI.Result().changes
+  local function isOn(name)
+    if set then
+      return set.addons[name] == true
+    end
+    return ns.Game.IsEnabled(name)
+  end
+  kept = {}
+  for index = 1, C_AddOns.GetNumAddOns() do
+    local name = C_AddOns.GetAddOnName(index)
+    if shown == "changes" then
+      kept[index] = changes[name] ~= nil
+    else
+      kept[index] = shown == "all" or isOn(name) == (shown == "on")
+    end
+  end
+end
+
+-- The view the filter dropdown is for.
+local filterView
+
+-- Switches the filter dropdown to the current view's choices and its own state.
+local function updateFilter()
+  local view = currentView()
+  if view ~= filterView then
+    filterView = view
+    updateKept()
+    AddonListUI.ShowDropdown:GenerateMenu()
+  end
+end
+
+-- Selects a set, or the result without an id.
 function AddonListUI.Select(id)
   runtime.selectedSetId = id
+  result = nil
+  updateKept()
   AddonListUI.Refresh()
 end
 
@@ -48,6 +187,7 @@ function AddonListUI.ApplyEdits()
 end
 
 function AddonListUI.Refresh()
+  result = nil
   ns.Tooltip.Invalidate()
   -- Sets work per character, so Blizzard's character choice only shows before setup.
   if AddonList and AddonList.Dropdown then
@@ -55,6 +195,7 @@ function AddonListUI.Refresh()
   end
   if AddonListUI.ShowDropdown then
     AddonListUI.ShowDropdown:SetShown(ns.Sets.IsSetUp(ns.db))
+    updateFilter()
   end
   if AddonList then
     AddonListUI.LayoutFooter()
@@ -67,33 +208,133 @@ function AddonListUI.Refresh()
   end
 end
 
-local function updateCheckbox(entry, name)
-  if not ns.Events.UsesSets() then
-    return
-  end
-  local set = AddonListUI.SelectedSet()
+-- How visible a checkbox's box is in the result, where a click opens the add-on's menu.
+local RESULT_BOX_ALPHA = 0.4
+
+-- A plus or minus for the add-ons in the selected set. The result has checks in faded boxes; a gray
+-- check marks an add-on that can't load because the sets leave out what it needs.
+local function updateCheckbox(entry, name, missing)
   local checkbox = entry.Enabled
   local checked = checkbox.CheckedTexture
-  if set.addons[name] then
-    checkbox:SetChecked(true)
-    checked:SetDesaturated(false)
-    checked:SetVertexColor(1, 1, 1)
-    return
+  local view = currentView()
+  for _, box in ipairs({ checkbox.NormalTexture, checkbox.PushedTexture }) do
+    box:SetAlpha(view == "result" and RESULT_BOX_ALPHA or 1)
   end
-  local others = ns.Sets.Containing(ns.db, name, set)
-  checkbox:SetChecked(#others > 0)
-  checked:SetDesaturated(true)
+  checked:SetAlpha(view == "set" and 0 or 1)
+  local set = view == "set" and AddonListUI.SelectedSet()
+  entry.alpSign:SetShown(set and set.addons[name] or false)
+  if set then
+    entry.alpSign:SetKind(AddonListUI.SignKind(set))
+    checkbox:SetChecked(set.addons[name] or false)
+  elseif view == "result" then
+    checkbox:SetChecked(AddonListUI.Result().target[name] or false)
+    checked:SetVertexColor(1, 1, 1)
+    checked:SetDesaturated(#missing > 0)
+  end
 end
 
--- Including an add-on also includes what it requires; excluding it leaves the rest of the set alone.
-local function setIncluded(set, name, included)
-  if included then
+local CHANGE_LABELS = { enable = "Turns on after reload", disable = "Turns off after reload" }
+
+-- Says what a reload changes, and what an add-on in the result is missing.
+local function updateStatus(entry, name, missing)
+  local change = AddonListUI.Result().changes[name]
+  entry.Reload:SetText(change and L[CHANGE_LABELS[change]] or REQUIRES_RELOAD)
+  local color = #missing > 0 and RED_FONT_COLOR or NORMAL_FONT_COLOR
+  entry.Status:SetTextColor(color:GetRGB())
+  if #missing > 0 then
+    entry.Status:SetText(string.format(L["Needs %s"], table.concat(missing, ", ")))
+    entry.Status:Show()
+    entry.Reload:Hide()
+  end
+end
+
+-- Adding an add-on to an additive set also adds what it requires; anything else changes only the add-on itself.
+function AddonListUI.SetIncluded(set, name, included)
+  if included and not set.subtractive then
     for _, related in ipairs(ns.Resolver.Related(runtime.catalog, name)) do
       ns.Sets.SetAddOn(set, related, true)
     end
   else
-    ns.Sets.SetAddOn(set, name, false)
+    ns.Sets.SetAddOn(set, name, included)
   end
+end
+
+-- Adds a row's add-on and its nested ones to the set (`included` true), takes them out (false), or resets them to their
+-- default state (nil).
+local function setGroupIncluded(set, treeNode, included)
+  local nodes = { treeNode }
+  for _, child in ipairs(treeNode.nodes) do
+    nodes[#nodes + 1] = child
+  end
+  for _, node in ipairs(nodes) do
+    local index = node:GetData().addonIndex
+    local name = index and C_AddOns.GetAddOnName(index)
+    if name and runtime.catalog.byName[name] then
+      local include = included
+      if include == nil then
+        include = C_AddOns.IsAddOnDefaultEnabled(index)
+      end
+      AddonListUI.SetIncluded(set, name, include)
+    end
+  end
+  AddonListUI.ApplyEdits()
+end
+
+-- The menu of an add-on or category row: every set to tick the add-on in, and the selected set's group entries.
+local function openRowMenu(row)
+  -- Ticking a set redraws the list, which may hand the row to another add-on while the menu is open.
+  local treeNode, title = row.treeNode, row.title
+  local index = treeNode:GetData().addonIndex
+  local name = index and C_AddOns.GetAddOnName(index)
+  local set = AddonListUI.SelectedSet()
+  -- A category has nothing to change in the result.
+  if not name and not set then
+    return
+  end
+  MenuUtil.CreateContextMenu(AddonList, function(_, root)
+    root:SetTag("MENU_ADDON_LIST_ENTRY")
+    -- For the self-test.
+    AddonListUI.menuRoot = root
+    root:CreateTitle(title)
+    if name then
+      local ctx = ns.Game.Context()
+      for _, other in ipairs(ns.db.sets) do
+        local applies = ns.Conditions.Matches(other, ctx)
+        local label = applies and other.name
+          or GRAY_FONT_COLOR:WrapTextInColorCode(string.format(L["%s (doesn't apply)"], other.name))
+        local checkbox = root:CreateCheckbox(label, function()
+          return other.addons[name] == true
+        end, function()
+          AddonListUI.SetIncluded(other, name, not other.addons[name])
+          AddonListUI.ApplyEdits()
+        end)
+        AddonListUI.AddMenuSign(checkbox, AddonListUI.SignKind(other), not applies)
+      end
+      root:CreateButton(L["Add to new set"], function()
+        ns.SetsPanel.ShowNewSetDialog(name)
+      end)
+    end
+    if not set then
+      return
+    end
+    local hasChildren = #treeNode.nodes > 0
+    if name and (hasChildren or not set.subtractive) then
+      root:CreateDivider()
+    end
+    if hasChildren then
+      root:CreateButton(string.format(L["Add the whole group to %s"], ns.Sets.Label(set)), function()
+        setGroupIncluded(set, treeNode, true)
+      end)
+      root:CreateButton(string.format(L["Remove the whole group from %s"], ns.Sets.Label(set)), function()
+        setGroupIncluded(set, treeNode, false)
+      end)
+    end
+    if not set.subtractive then
+      root:CreateButton(hasChildren and ADDON_LIST_RESET_ALL_TO_DEFAULT or ADDON_LIST_RESET_TO_DEFAULT, function()
+        setGroupIncluded(set, treeNode, nil)
+      end)
+    end
+  end)
 end
 
 -- Before setup, and while this character isn't managed, the checkboxes work like Blizzard's.
@@ -105,7 +346,16 @@ local function onCheckboxClick(checkbox)
   end
   local name = C_AddOns.GetAddOnName(entry:GetID())
   local set = AddonListUI.SelectedSet()
-  -- Shift-click moves the add-on into the selected set and out of all others.
+  -- The result has no set to change, so it asks which; only additive sets take an add-on over from others. Undo the
+  -- click's own toggle.
+  if not set or (IsShiftKeyDown() and set.subtractive) then
+    checkbox:SetChecked(not checkbox:GetChecked())
+    if not set then
+      openRowMenu(entry)
+    end
+    return
+  end
+  -- Shift-click moves the add-on into the selected set and out of all other additive ones.
   if IsShiftKeyDown() then
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
     ns.Sets.Move(ns.db, set, ns.Resolver.Related(runtime.catalog, name), { name })
@@ -114,34 +364,17 @@ local function onCheckboxClick(checkbox)
   end
   local include = not set.addons[name]
   PlaySound(include and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-  setIncluded(set, name, include)
+  AddonListUI.SetIncluded(set, name, include)
   AddonListUI.ApplyEdits()
 end
 
--- Replaces Blizzard's SetEnabledAll on list rows, behind the context menu's group and reset entries: `enabled` true
--- or false includes or excludes the row's add-on and its nested ones, nil resets them to their default state.
-local function setEnabledAll(row, enabled)
-  if not ns.Events.UsesSets() then
-    AddonListNodeMixin.SetEnabledAll(row, enabled)
-    return
+-- Blizzard's click, except for the right-click menu while the sets decide.
+local function onRowClick(row, button)
+  if button == "RightButton" and ns.Events.UsesSets() then
+    openRowMenu(row)
+  else
+    row:OnClick(button)
   end
-  local set = AddonListUI.SelectedSet()
-  local nodes = { row.treeNode }
-  for _, child in ipairs(row.treeNode.nodes) do
-    nodes[#nodes + 1] = child
-  end
-  for _, node in ipairs(nodes) do
-    local index = node:GetData().addonIndex
-    local name = index and C_AddOns.GetAddOnName(index)
-    if name and runtime.catalog.byName[name] then
-      local included = enabled
-      if included == nil then
-        included = C_AddOns.IsAddOnDefaultEnabled(index)
-      end
-      setIncluded(set, name, included)
-    end
-  end
-  AddonListUI.ApplyEdits()
 end
 
 -- CPU share samples per add-on, one per second while the list is open and the column is on, newest last.
@@ -252,11 +485,16 @@ local function initEntry(entry, treeNode)
       AddonTooltip:Hide()
     end)
     createGraph(entry)
+    entry.alpSign = AddonListUI.CreateSign(entry.Enabled, 12)
+    entry.alpSign:SetPoint("CENTER")
     -- Blizzard's "Requires Reload" is wide, left-aligned and larger than the other status texts; match them.
     entry.Reload:SetFontObject("GameFontRedSmall")
     entry.Reload:SetJustifyH("RIGHT")
   end
-  updateCheckbox(entry, name)
+  local target = AddonListUI.Result().target
+  local missing = target and target[name] and ns.Resolver.MissingDeps(runtime.catalog, target, name) or {}
+  updateCheckbox(entry, name, missing)
+  updateStatus(entry, name, missing)
   layoutColumn(entry)
   updateGraph(entry, name)
 end
@@ -288,30 +526,33 @@ local function groupBy()
   return mode
 end
 
-local SHOW_LABELS = {
-  all = "All add-ons",
-  enabled = "Enabled only",
-  disabled = "Disabled only",
-}
-
--- Which add-ons the list shows, one of ns.Grouping.SHOWN; back to all when the list closes.
-local show = "all"
--- What was enabled when the filter or the grouping was last picked, so rows stay while their checkboxes change.
-local enabledByIndex = {}
+local SHOW_LABELS = { all = "All add-ons", changes = "Changes on reload" }
+local IN_SET_LABELS = { on = "In this set", off = "Not in this set" }
+local ENABLED_LABELS = { on = "Enabled only", off = "Disabled only" }
 
 local function keepsRow(data)
-  return data.addonIndex ~= nil and enabledByIndex[data.addonIndex] == (show == "enabled")
+  return kept[data.addonIndex] == true
 end
 
 -- Redraws the list after picking a filter or a grouping.
 local function updateRows()
-  enabledByIndex = ns.Game.EnabledByIndex()
+  updateKept()
   AddonList_Update()
 end
 
 function AddonListUI.SetShow(value)
-  show = value
+  show[currentView()] = value
+  AddonListUI.ShowDropdown:GenerateMenu()
   updateRows()
+end
+
+-- Opens the list on the add-ons a reload would change. The reload window comes back if some are left when it closes.
+function AddonListUI.ShowChanges()
+  ns.Prompt.Hide()
+  ShowUIPanel(AddonList)
+  runtime.returnToPrompt = true
+  AddonListUI.Select(nil)
+  AddonListUI.SetShow("changes")
 end
 
 -- A tree of the add-ons grouped by set or not grouped.
@@ -354,7 +595,7 @@ local function regroup()
   end
   local mode = groupBy()
   local provider = mode == "category" and AddonList.ScrollBox:GetDataProvider() or buildTree(mode)
-  if show ~= "all" then
+  if show[currentView()] ~= "all" then
     ns.Grouping.Prune(provider:GetRootNode(), keepsRow)
     provider:Invalidate()
   end
@@ -392,11 +633,14 @@ local function createShowDropdown(groupDropdown)
   dropdown:SetWidth(130)
   dropdown:SetPoint("RIGHT", groupDropdown, "LEFT", -6, 0)
   dropdown:SetupMenu(function(_, root)
-    for _, value in ipairs(ns.Grouping.SHOWN) do
-      root:CreateRadio(L[SHOW_LABELS[value]], function()
-        return show == value
+    local view = currentView()
+    local labels = view == "set" and IN_SET_LABELS or ENABLED_LABELS
+    for _, value in ipairs(ns.Grouping.SHOWN[view]) do
+      root:CreateRadio(L[SHOW_LABELS[value] or labels[value]], function()
+        return show[view] == value
       end, function()
-        AddonListUI.SetShow(value)
+        show[view] = value
+        updateRows()
       end)
     end
   end)
@@ -566,9 +810,7 @@ local function layoutControls()
   compactUsage()
   baseWidth = AddonList:GetWidth()
   for _, region in ipairs({ AddonList.Inset, AddonList.Performance, AddonList.ScrollBox }) do
-    if region then
-      savePoints(region)
-    end
+    savePoints(region)
   end
 
   local groupDropdown = createGroupDropdown()
@@ -591,10 +833,10 @@ function AddonListUI.Setup()
   hooksecurefunc("AddonList_Update", regroup)
   -- The search box calls the original AddonList_Update, which the hook above doesn't see.
   AddonList.SearchBox:HookScript("OnTextChanged", regroup)
-  -- Add-on and category rows alike: their context menus call SetEnabledAll.
+  -- Add-on and category rows alike.
   ScrollUtil.AddAcquiredFrameCallback(AddonList.ScrollBox, function(_, row, _, new)
     if new then
-      row.SetEnabledAll = setEnabledAll
+      row:SetScript("OnClick", onRowClick)
     end
   end, AddonList)
   layoutControls()
@@ -602,7 +844,10 @@ function AddonListUI.Setup()
   AddonList:HookScript("OnShow", function()
     runtime.snapshot = ns.Sets.Snapshot(ns.db)
     runtime.saving = false
-    runtime.selectedSetId = AddonListUI.FirstSetId()
+    runtime.selectedSetId = nil
+    runtime.returnToPrompt = false
+    -- The game's checks, name colors and Okay button go by the enabled add-ons; Cancel takes this back.
+    ns.Events.Apply()
     -- Offered only while it blocks an add-on; it stays until the list closes, so a click can be undone.
     AddonList.ForceLoad:SetShown(C_AddOns.IsAddonVersionCheckEnabled() and AddonList_HasOutOfDate())
     -- The graphs start fresh with a first sample each time the list opens.
@@ -620,10 +865,18 @@ function AddonListUI.Setup()
     if not runtime.saving and runtime.snapshot then
       ns.Sets.Restore(ns.db, runtime.snapshot)
     end
+    -- Okay reloads the UI right after this when add-ons changed.
+    local reloading = runtime.saving and AddonList.shouldReload
     runtime.snapshot = nil
     runtime.saving = false
-    show = "all"
+    -- Blizzard draws the list before the OnShow above refreshes it.
+    result = nil
+    resetShow()
     AddonListUI.ShowDropdown:GenerateMenu()
+    if runtime.returnToPrompt and not reloading then
+      -- A frame later, so the Escape that closed the list doesn't close the reload window too.
+      C_Timer.After(0, ns.Events.PromptChanges)
+    end
   end)
 
   -- This add-on stays on, so there is a way back.

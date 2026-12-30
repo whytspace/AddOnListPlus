@@ -1,7 +1,7 @@
 local ADDON_NAME, ns = ...
 
--- The add-ons a character should have enabled are exactly those in the sets that apply, plus this one. Dependencies are resolved
--- when an add-on is ticked, so a set always lists everything it needs.
+-- The sets that apply are calculated from top to bottom: each adds its add-ons or removes them. The result is what a
+-- character should have enabled, plus this add-on. Dependencies are resolved when an add-on is ticked.
 -- `catalog` is { names = { ... }, byName = { [name] = { index, title, group, deps = { ... } } } } of installed
 -- add-ons.
 local Resolver = {}
@@ -17,24 +17,20 @@ function Resolver.ActiveSets(db, ctx)
   return active
 end
 
--- Returns target (name -> true) and reasons (name -> { sets = { set, ... } } or { self = true }). Add-ons that
--- aren't installed are left out.
+-- Returns the result (name -> true). Add-ons that aren't installed are left out.
 function Resolver.Target(db, ctx, catalog, selfName)
-  local target, reasons = {}, {}
+  local target = {}
   for _, set in ipairs(Resolver.ActiveSets(db, ctx)) do
     for name in pairs(set.addons) do
       if catalog.byName[name] then
-        target[name] = true
-        reasons[name] = reasons[name] or { sets = {} }
-        table.insert(reasons[name].sets, set)
+        target[name] = not set.subtractive or nil
       end
     end
   end
   if selfName and catalog.byName[selfName] then
     target[selfName] = true
-    reasons[selfName] = { self = true }
   end
-  return target, reasons
+  return target
 end
 
 -- What ticking `name` adds to a set: the add-on and the add-ons it requires (recursively).
@@ -53,4 +49,15 @@ function Resolver.Related(catalog, name)
   end
   add(name)
   return list
+end
+
+-- The installed add-ons `name` requires, directly or not, that `target` leaves out: without them it can't load.
+function Resolver.MissingDeps(catalog, target, name)
+  local missing = {}
+  for _, related in ipairs(Resolver.Related(catalog, name)) do
+    if related ~= name and not target[related] then
+      missing[#missing + 1] = related
+    end
+  end
+  return missing
 end

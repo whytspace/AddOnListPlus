@@ -11,7 +11,14 @@ local runtime = ns.runtime
 
 local function setInfo(set)
   local addons = ns.SortedKeys(set.addons)
-  return { id = set.id, name = set.name, addons = addons, autoAddNew = set.autoAddNew, enabled = not set.disabled }
+  return {
+    id = set.id,
+    name = set.name,
+    addons = addons,
+    subtractive = set.subtractive == true,
+    autoAddNew = set.autoAddNew,
+    enabled = not set.disabled,
+  }
 end
 
 local function findSet(set)
@@ -63,10 +70,11 @@ local function edit(change)
   return result
 end
 
--- All sets, sorted by name: { { id, name, addons = { name, ... }, autoAddNew, enabled }, ... }.
+-- All sets in the order they apply: { { id, name, addons = { name, ... }, subtractive, autoAddNew, enabled }, ... }.
+-- A subtractive set removes its add-ons from what the sets before it add.
 function AddOnListPlus.GetSets()
   local list = {}
-  for index, set in ipairs(ns.Sets.Sorted(ns.db)) do
+  for index, set in ipairs(ns.db.sets) do
     list[index] = setInfo(set)
   end
   return list

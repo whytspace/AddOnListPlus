@@ -15,7 +15,7 @@ ns.DEFAULTS = {
     -- How the AddOn List is grouped: one of ns.Grouping.MODES.
     groupBy = "category",
   },
-  -- Ordered; empty until the setup.
+  -- In the order they apply; empty until the setup.
   sets = {},
   nextSetId = 1,
   -- Add-on name -> true for every add-on seen so far; anything else is new.
@@ -34,8 +34,10 @@ ns.runtime = {
   catalog = nil,
   -- Add-ons enabled when this session started: what is running.
   running = nil,
-  -- Id of the set the AddOn List's checkboxes edit.
+  -- Id of the set the AddOn List's checkboxes edit; nil shows the result.
   selectedSetId = nil,
+  -- The reload window opened the AddOn List and comes back when it closes.
+  returnToPrompt = false,
   -- Changes answered with "Later" (Sync.Key -> true), not asked about again until the next reload.
   declined = {},
   -- A check was skipped during combat.
@@ -61,6 +63,11 @@ end
 -- Returns the saved variables table with missing defaults filled in.
 function ns.InitDB(saved)
   ns.db = fill(type(saved) == "table" and saved or {}, ns.DEFAULTS)
+  -- Sets used to be shown by name; keep that order as the first one.
+  if not ns.db.ordered then
+    ns.Sets.SortByName(ns.db)
+    ns.db.ordered = true
+  end
   -- Level conditions used to be "max"/"leveling" flags; they are a { min, max } range now.
   for _, set in ipairs(ns.db.sets) do
     local level = set.conditions and set.conditions.level

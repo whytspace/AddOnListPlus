@@ -1,7 +1,8 @@
 local ADDON_NAME, ns = ...
 
--- Saved add-on sets: { id, name, addons = { [name] = true }, conditions = { [type] = { [value] = true } }, autoAddNew,
--- disabled, except = { [type] = true }, overrides = { [character] = "on" or "off" } }.
+-- Saved add-on sets, in the order they apply: { id, name, addons = { [name] = true }, subtractive,
+-- conditions = { [type] = { [value] = true } }, autoAddNew, disabled, except = { [type] = true },
+-- overrides = { [character] = "on" or "off" } }. A subtractive set removes its add-ons from what the sets above it add.
 local Sets = {}
 ns.Sets = Sets
 
@@ -23,20 +24,40 @@ function Sets.CreateDefault(db)
   return set
 end
 
--- The sets sorted by name, as the panel and every list shows them.
-function Sets.Sorted(db)
-  local list = {}
-  for index, set in ipairs(db.sets) do
-    list[index] = set
-  end
-  table.sort(list, function(a, b)
+-- Sorts the sets by name, the order they had before they could be moved.
+function Sets.SortByName(db)
+  table.sort(db.sets, function(a, b)
     local nameA, nameB = a.name:lower(), b.name:lower()
     if nameA == nameB then
       return a.id < b.id
     end
     return nameA < nameB
   end)
-  return list
+end
+
+-- Moves a set to `index`, counted without the set itself.
+function Sets.MoveTo(db, id, index)
+  local set, current = Sets.Find(db, id)
+  table.remove(db.sets, current)
+  table.insert(db.sets, index, set)
+end
+
+-- New add-ons are never removed automatically, so a set that becomes subtractive stops taking them.
+function Sets.SetSubtractive(set, subtractive)
+  set.subtractive = subtractive or nil
+  if subtractive then
+    set.autoAddNew = false
+  end
+end
+
+-- "+", or an en dash as the minus: WoW's fonts may lack the real minus sign.
+function Sets.Sign(set)
+  return set.subtractive and "\226\128\147" or "+"
+end
+
+-- The set's name with its sign, as in "+ Raid".
+function Sets.Label(set)
+  return Sets.Sign(set) .. " " .. set.name
 end
 
 function Sets.Find(db, id)
@@ -114,13 +135,13 @@ function Sets.SetManaged(db, character, managed)
   db.unmanaged[character] = not managed or nil
 end
 
--- Adds `add` (names) to `set` and removes `remove` (names) from every other set: moves add-ons to one set.
+-- Adds `add` (names) to `set` and removes `remove` (names) from every other additive set: moves add-ons to one set.
 function Sets.Move(db, set, add, remove)
   for _, name in ipairs(add) do
     set.addons[name] = true
   end
   for _, other in ipairs(db.sets) do
-    if other ~= set then
+    if other ~= set and not other.subtractive then
       for _, name in ipairs(remove) do
         other.addons[name] = nil
       end
@@ -128,11 +149,11 @@ function Sets.Move(db, set, add, remove)
   end
 end
 
--- Sets other than `except` that include `addon`, sorted by name.
-function Sets.Containing(db, addon, except)
+-- The sets that list `addon`, in order.
+function Sets.Containing(db, addon)
   local list = {}
-  for _, set in ipairs(Sets.Sorted(db)) do
-    if set ~= except and set.addons[addon] then
+  for _, set in ipairs(db.sets) do
+    if set.addons[addon] then
       list[#list + 1] = set
     end
   end

@@ -18,15 +18,17 @@ Everything happens in the game's own window and looks like it belongs there. No 
 
 ## Features
 
-- **Sets** on the left side of the list. A set can be limited to characters, classes, a faction, professions, guilds or just some of their ranks, a level range or a location such as raids, Mythic+ dungeons or Delves, or to all except the ones you pick. All sets that apply are combined.
+- **Sets** on the left side of the list. A set can be limited to characters, classes, a faction, professions, guilds or just some of their ranks, a level range or a location such as raids, Mythic+ dungeons or Delves, or to all except the ones you pick.
+- **Add or remove:** a set adds its add-ons or removes them, for example to turn off what you don't need in raids. Sets apply from top to bottom; drag them to change the order.
+- **Your character's add-ons:** the last entry below your sets shows what they add up to for the character you're playing. Hover an add-on to see which sets decide that.
 - **Overrides:** switch a set always on or always off for the character you're playing, whatever its conditions say.
 - **Pause anytime:** turn off "Manage" for a character to change its add-ons without touching your sets. Handy for testing.
-- **Reload prompt** after login or a zone change, when your loaded add-ons don't match your sets.
+- **Reload prompt** after login or a zone change, when your loaded add-ons don't match your sets. **Show in list** opens the AddOn List with only the add-ons that will change.
 - **New add-ons** go into your Default set automatically.
-- **Dependencies:** enabling an add-on also enables the add-ons it needs. Its modules stay as you set them; right-click an add-on to switch it together with its modules.
+- **Dependencies:** enabling an add-on also enables the add-ons it needs. Its modules stay as you set them; with a set selected, right-click an add-on to add or remove it together with its modules. If your sets remove an add-on that others need, those are flagged in your character's add-ons.
 - **CPU usage** for each loaded add-on, with a small graph of the last minute.
 - **Grouping** by category, by set, or as one alphabetical list.
-- **Filter** for only the enabled or only the disabled add-ons.
+- **Filter** for the enabled or disabled add-ons, the ones a reload changes, or the ones in the selected set.
 
 ![The reload window, listing the add-ons to enable and disable](docs/images/reload.png)
 
@@ -34,8 +36,8 @@ Everything happens in the game's own window and looks like it belongs there. No 
 
 1. Open the AddOn List from the game menu or with `/alp`.
 2. Start with the add-ons this character uses, or from scratch.
-3. Click **New set**, tick its add-ons, and right-click it to add conditions for when it applies.
-   Tip: shift-click an add-on to move it into the selected set and out of all others. That makes it easy to split up your list later.
+3. Click **New set**, choose whether it adds or removes add-ons, tick them, and right-click it to add conditions for when it applies.
+   Tip: right-click an add-on to choose all its sets at once, or shift-click it to move it into the selected set and out of the others. That makes it easy to split up your list later.
 
 ## Commands
 

@@ -68,11 +68,44 @@ describe("Sets", function()
     assert.is_false(Sets.IsSetUp(db))
   end)
 
-  it("sorts sets by name, ignoring case", function()
+  it("sorts sets saved before they had an order by name, once", function()
+    local saved = {
+      sets = {
+        { id = 1, name = "Default", addons = {}, conditions = {} },
+        { id = 2, name = "zulu", addons = {}, conditions = {} },
+        { id = 3, name = "Alpha", addons = {}, conditions = {} },
+      },
+    }
+    local function ids()
+      local list = {}
+      for index, set in ipairs(ns.InitDB(saved).sets) do
+        list[index] = set.id
+      end
+      return list
+    end
+    assert.are.same({ 3, 1, 2 }, ids())
+    Sets.MoveTo(saved, 2, 1)
+    assert.are.same({ 2, 3, 1 }, ids())
+  end)
+
+  it("moves a set up and down", function()
+    local a, b, c = Sets.Create(db, "A"), Sets.Create(db, "B"), Sets.Create(db, "C")
+    Sets.MoveTo(db, a.id, 3)
+    assert.are.same({ b, c, a }, db.sets)
+    Sets.MoveTo(db, a.id, 2)
+    assert.are.same({ b, a, c }, db.sets)
+  end)
+
+  it("stops taking new add-ons when a set becomes subtractive", function()
     Sets.Seed(db, {}, {})
-    local zulu = Sets.Create(db, "zulu")
-    local alpha = Sets.Create(db, "Alpha")
-    assert.are.same({ alpha, db.sets[1], zulu }, Sets.Sorted(db))
+    local set = db.sets[1]
+    Sets.SetSubtractive(set, true)
+    Sets.AddNew(db, { "New" })
+    assert.are.same({}, set.addons)
+    assert.are.equal("\226\128\147 Default", Sets.Label(set))
+    Sets.SetSubtractive(set, false)
+    assert.is_nil(set.subtractive)
+    assert.are.equal("+ Default", Sets.Label(set))
   end)
 
   it("moves add-ons into one set and out of the others", function()
@@ -87,15 +120,23 @@ describe("Sets", function()
     assert.are.same({}, db.sets[1].addons)
   end)
 
-  it("lists the other sets that include an add-on", function()
+  it("leaves subtractive sets alone when moving add-ons", function()
+    local raid = Sets.Create(db, "Raid")
+    local less = Sets.Create(db, "Less")
+    Sets.SetSubtractive(less, true)
+    less.addons = { DBM = true }
+    Sets.Move(db, raid, { "DBM" }, { "DBM" })
+    assert.are.same({ DBM = true }, less.addons)
+  end)
+
+  it("lists the sets that include an add-on, in order", function()
     local raid = Sets.Create(db, "Raid")
     local pvp = Sets.Create(db, "PvP")
     Sets.SetAddOn(raid, "DBM", true)
     Sets.SetAddOn(pvp, "DBM", true)
-    assert.are.same({ pvp, raid }, Sets.Containing(db, "DBM"))
-    assert.are.same({ pvp }, Sets.Containing(db, "DBM", raid))
+    assert.are.same({ raid, pvp }, Sets.Containing(db, "DBM"))
     Sets.SetAddOn(pvp, "DBM", false)
-    assert.are.same({}, Sets.Containing(db, "DBM", raid))
+    assert.are.same({ raid }, Sets.Containing(db, "DBM"))
   end)
 
   it("counts as set up again when a snapshot brings back deleted sets", function()

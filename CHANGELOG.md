@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **[New]** Sets can remove add-ons instead of adding them. Choose when you create a set, or later in its right-click menu.
+- **[New]** Sets apply from top to bottom, and you can drag them into the order you want.
+- **[New]** Your character's add-ons, below your sets, are what all sets add up to. Add-ons that miss another one they need are flagged.
+- **[New]** Right-click an add-on to choose its sets or start a new one with it.
+- **[New]** Show only the add-ons in the selected set, or only the others. Idea by Nervescraper ([#7](https://github.com/whytspace/AddOnListPlus/pull/7)).
+- **[New]** "Show in list" in the reload window opens the AddOn List with only the add-ons that will change. Idea by Nervescraper ([#6](https://github.com/whytspace/AddOnListPlus/pull/6)).
+- **[Change]** The AddOn List marks only the add-ons of the selected set, with a plus or minus. Add-ons in other sets no longer have a gray check, and the legend is gone.
+- **[Change]** The selected set is easier to spot.
+- **[Change]** Shift-click no longer takes an add-on out of sets that remove add-ons.
+
 ## v7 - 2026-12-27
 
 - **[New]** Override a set for the character you're playing: always on or always off. Suggested by hadevyserion on CurseForge.

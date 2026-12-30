@@ -48,15 +48,6 @@ function Game.Enabled(catalog)
   return enabled
 end
 
--- Whether this character has each add-on enabled, in the order of the game's list, Blizzard's own included.
-function Game.EnabledByIndex()
-  local enabled = {}
-  for index = 1, C_AddOns.GetNumAddOns() do
-    enabled[index] = Game.IsEnabled(index)
-  end
-  return enabled
-end
-
 function Game.MaxLevel()
   if GetMaxLevelForPlayerExpansion then
     return GetMaxLevelForPlayerExpansion()

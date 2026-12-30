@@ -284,16 +284,14 @@ describe("Resolver", function()
 
   it("enables exactly the add-ons in the sets, plus itself", function()
     db.sets[1].addons = { Bagnon = true }
-    local target, reasons = ns.Resolver.Target(db, addon.ctx, catalog, "AddOnListPlus")
+    local target = ns.Resolver.Target(db, addon.ctx, catalog, "AddOnListPlus")
     assert.are.same({ AddOnListPlus = true, Bagnon = true }, target)
-    assert.is_true(reasons.AddOnListPlus.self)
-    assert.are.same({ db.sets[1] }, reasons.Bagnon.sets)
   end)
 
   it("wants only itself when no set applies", function()
     db.sets[1].addons = { Bagnon = true }
     ns.Sets.SetOverride(db.sets[1], addon.ctx.character, "off")
-    assert.are.same({ AddOnListPlus = true }, (ns.Resolver.Target(db, addon.ctx, catalog, "AddOnListPlus")))
+    assert.are.same({ AddOnListPlus = true }, ns.Resolver.Target(db, addon.ctx, catalog, "AddOnListPlus"))
   end)
 
   it("ticks required add-ons along with an add-on, but not the add-ons that require it", function()
@@ -319,15 +317,46 @@ describe("Resolver", function()
     assert.are.same({ "A", "B" }, ns.Resolver.Related(cycle, "A"))
   end)
 
-  it("lists every set that includes an add-on", function()
-    db.sets[1].addons = { WeakAuras = true }
-    local other = ns.Sets.Create(db, "Other")
-    other.addons = { WeakAuras = true }
-    local _, reasons = ns.Resolver.Target(db, addon.ctx, catalog)
-    table.sort(reasons.WeakAuras.sets, function(a, b)
-      return a.id < b.id
+  describe("with a subtractive set", function()
+    local less
+
+    before_each(function()
+      db.sets[1].addons = { WeakAuras = true, Bagnon = true, BagBrother = true }
+      less = ns.Sets.Create(db, "Less")
+      ns.Sets.SetSubtractive(less, true)
+      less.addons = { WeakAuras = true }
     end)
-    assert.are.same({ db.sets[1], other }, reasons.WeakAuras.sets)
+
+    it("removes its add-ons from the sets above it only", function()
+      assert.are.same({ Bagnon = true, BagBrother = true }, ns.Resolver.Target(db, addon.ctx, catalog))
+      ns.Sets.MoveTo(db, less.id, 1)
+      assert.is_true(ns.Resolver.Target(db, addon.ctx, catalog).WeakAuras)
+    end)
+
+    it("lets a set below add an add-on again", function()
+      ns.Sets.Create(db, "Again").addons = { WeakAuras = true }
+      assert.is_true(ns.Resolver.Target(db, addon.ctx, catalog).WeakAuras)
+    end)
+
+    it("changes nothing while the set doesn't apply", function()
+      less.disabled = true
+      assert.is_true(ns.Resolver.Target(db, addon.ctx, catalog).WeakAuras)
+    end)
+
+    it("never removes this add-on", function()
+      less.addons = { AddOnListPlus = true }
+      assert.is_true(ns.Resolver.Target(db, addon.ctx, catalog, "AddOnListPlus").AddOnListPlus)
+    end)
+
+    it("keeps add-ons that require a removed one and names what they miss", function()
+      less.addons = { BagBrother = true }
+      db.sets[1].addons.Bagnon_Config = true
+      local target = ns.Resolver.Target(db, addon.ctx, catalog)
+      assert.is_true(target.Bagnon)
+      assert.are.same({ "BagBrother" }, ns.Resolver.MissingDeps(catalog, target, "Bagnon"))
+      assert.are.same({ "BagBrother" }, ns.Resolver.MissingDeps(catalog, target, "Bagnon_Config"))
+      assert.are.same({}, ns.Resolver.MissingDeps(catalog, target, "WeakAuras"))
+    end)
   end)
 
   it("ignores add-ons that aren't installed", function()
@@ -350,6 +379,10 @@ describe("Sync", function()
     assert.are.same({ "C" }, changes.disable)
     assert.is_false(ns.Sync.IsEmpty(changes))
     assert.is_true(ns.Sync.IsEmpty(ns.Sync.Diff(catalog, { A = true }, { A = true })))
+  end)
+
+  it("looks up a change by add-on", function()
+    assert.are.same({ A = "enable", b = "disable" }, ns.Sync.ByName({ enable = { "A" }, disable = { "b" } }))
   end)
 
   it("tells changes apart by what they enable and disable", function()
