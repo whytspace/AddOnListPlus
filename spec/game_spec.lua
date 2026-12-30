@@ -21,7 +21,7 @@ describe("Game", function()
     }
     calls = {}
     instance = { "Dalaran", "none", 0 }
-    player = { name = "Babyface", realm = "Dalaran" }
+    player = { name = "Tester", realm = "Dalaran" }
     ns, env = addon.load({
       UnitGUID = function()
         return "Player-1-0001"
@@ -121,7 +121,7 @@ describe("Game", function()
   it("describes the player and where they are", function()
     local ctx = ns.Game.Context()
     assert.are.same({
-      character = "Babyface-Dalaran",
+      character = "Tester-Dalaran",
       class = "DRUID",
       faction = "Horde",
       professions = {},
@@ -216,9 +216,9 @@ describe("Game", function()
   end)
 
   it("names a WoW Forever character by name and surname, as it has no realm", function()
-    player = { name = "Lestor", surname = "Gilhorn", realm = "" }
-    assert.are.equal("Lestor Gilhorn", ns.Game.Context().character)
-    assert.are.equal("Lestor-", ns.Game.LegacyCharacterName())
+    player = { name = "Testa", surname = "Surname", realm = "" }
+    assert.are.equal("Testa Surname", ns.Game.Context().character)
+    assert.are.equal("Testa-", ns.Game.LegacyCharacterName())
   end)
 
   it("has no legacy name where characters are named by realm", function()

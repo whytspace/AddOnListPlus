@@ -45,7 +45,7 @@ function M.catalog(entries)
 end
 
 M.ctx = {
-  character = "Babyface-Dalaran",
+  character = "Tester-Dalaran",
   class = "DRUID",
   faction = "Horde",
   level = 80,

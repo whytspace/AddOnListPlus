@@ -199,17 +199,17 @@ describe("Sets", function()
   end)
 
   it("renames a character in the saved characters and every set's conditions", function()
-    db.characters["Lestor-"] = "DRUID"
+    db.characters["Testa-"] = "DRUID"
     local raid = Sets.Create(db, "Raid")
-    raid.conditions.character = { ["Lestor-"] = true, ["Zala-"] = true }
-    Sets.SetOverride(raid, "Lestor-", "on")
-    Sets.SetManaged(db, "Lestor-", false)
+    raid.conditions.character = { ["Testa-"] = true, ["Testo-"] = true }
+    Sets.SetOverride(raid, "Testa-", "on")
+    Sets.SetManaged(db, "Testa-", false)
     local solo = Sets.Create(db, "Solo")
-    Sets.RenameCharacter(db, "Lestor-", "Lestor Gilhorn")
-    assert.are.same({ ["Lestor Gilhorn"] = "DRUID" }, db.characters)
-    assert.are.same({ ["Lestor Gilhorn"] = true, ["Zala-"] = true }, raid.conditions.character)
-    assert.are.same({ ["Lestor Gilhorn"] = "on" }, raid.overrides)
-    assert.are.same({ ["Lestor Gilhorn"] = true }, db.unmanaged)
+    Sets.RenameCharacter(db, "Testa-", "Testa Surname")
+    assert.are.same({ ["Testa Surname"] = "DRUID" }, db.characters)
+    assert.are.same({ ["Testa Surname"] = true, ["Testo-"] = true }, raid.conditions.character)
+    assert.are.same({ ["Testa Surname"] = "on" }, raid.overrides)
+    assert.are.same({ ["Testa Surname"] = true }, db.unmanaged)
     assert.is_nil(solo.conditions.character)
   end)
 end)
