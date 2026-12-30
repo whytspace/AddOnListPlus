@@ -13,7 +13,7 @@ devc busted
 
 Run the checks before committing.
 
-`/alp test` checks in the running game what the unit tests can't: it clicks through the set menu, the add-on rows, the Manage checkbox, the filter and the reload window with example sets, prints what passed or failed, and restores your sets and add-ons. Run it on each client before a release, and keep the mouse off the window meanwhile. Like the screenshot tools, it ships only in development checkouts.
+`/alp test` checks in the running game what the unit tests can't: it clicks through the set menu, the add-on rows, the Manage checkbox, the filter and the reload window with example sets, prints what passed or failed, counting Lua errors that involve the add-on as failures, and restores your sets and add-ons. Run it on each client before a release, and keep the mouse off the window meanwhile. Like the screenshot tools, it ships only in development checkouts.
 
 To load edits in WoW, symlink the add-on folder into the AddOns folder of each client:
 

@@ -34,6 +34,46 @@ local function check(label, ok, detail)
   ns.Print(RED_FONT_COLOR:WrapTextInColorCode("FAIL") .. " " .. label .. (detail and " (" .. detail .. ")" or ""))
 end
 
+-- Lua errors already reported in this run, by message.
+local seenErrors
+
+-- Counts a Lua error as a failure, once, if this add-on is involved.
+local function onLuaError(message, stack)
+  message = tostring(message)
+  local involved = message:find(ADDON_NAME, 1, true) or (stack and stack:find(ADDON_NAME, 1, true))
+  if involved and not seenErrors[message] then
+    seenErrors[message] = true
+    check("Lua error", false, message)
+  end
+end
+
+local originalHandler
+
+-- BugGrabber blocks other error handlers but announces each error; without it, the game's handler is wrapped.
+local function watchErrors()
+  seenErrors = {}
+  if BugGrabber then
+    EventRegistry:RegisterCallback("BugGrabber.BugGrabbed", function(_, id)
+      local grabbed = BugGrabber:GetErrorByID(id)
+      onLuaError(grabbed.message, grabbed.stack)
+    end, SelfTest)
+    return
+  end
+  originalHandler = geterrorhandler()
+  seterrorhandler(function(message)
+    onLuaError(message, debugstack(2))
+    return originalHandler(message)
+  end)
+end
+
+local function unwatchErrors()
+  if BugGrabber then
+    EventRegistry:UnregisterCallback("BugGrabber.BugGrabbed", SelfTest)
+  else
+    seterrorhandler(originalHandler)
+  end
+end
+
 local function near(a, b)
   return a ~= nil and b ~= nil and math.abs(a - b) <= TOLERANCE
 end
@@ -536,6 +576,7 @@ local function finish()
   ns.Prompt.Hide()
   restore()
   ns.AddonListUI.Refresh()
+  unwatchErrors()
   local summary = string.format("self-test: %d checks passed, %d failed.", passed, failed)
   ns.Print((failed == 0 and GREEN_FONT_COLOR or RED_FONT_COLOR):WrapTextInColorCode(summary))
 end
@@ -597,6 +638,7 @@ function SelfTest:Run()
     enabled = ns.Game.Enabled(runtime.catalog),
   }
   passed, failed = 0, 0
+  watchErrors()
   ns.Print("self-test running, keep the mouse off the window.")
   runTest(1)
 end
