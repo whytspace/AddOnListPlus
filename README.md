@@ -14,7 +14,7 @@ The biggest one: **keeping add-ons in sync across characters**. The game gives e
 
 Everything happens in the game's own window and looks like it belongs there. No extra windows, no new interface to learn.
 
-![A set's conditions in the AddOn List](docs/images/conditions.png)
+![Sets on the left, and the add-ons they add up to for a character in a raid](docs/images/sets.png)
 
 ## Features
 
@@ -39,6 +39,8 @@ Everything happens in the game's own window and looks like it belongs there. No 
 3. Click **New set**, choose whether it adds or removes add-ons, tick them, and right-click it to add conditions for when it applies.
    Tip: right-click an add-on to choose all its sets at once, or shift-click it to move it into the selected set and out of the others. That makes it easy to split up your list later.
 
+![A set's type and conditions in its right-click menu](docs/images/conditions.png)
+
 ## Commands
 
 - `/alp` opens the AddOn List.
@@ -50,9 +52,7 @@ Everything happens in the game's own window and looks like it belongs there. No 
 
 ## Switching sets on and off
 
-Need some add-ons only now and then, like for streaming? Put them in a set, switch it off for all characters, and override it for the one you're playing:
-
-![The menu of a set that is off for all characters but overridden for one](docs/images/override.png)
+Need some add-ons only now and then, like for streaming? Put them in a set, switch it off for all characters, and override it for the one you're playing.
 
 Or use a macro, which switches the override on and off:
 

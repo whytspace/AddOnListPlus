@@ -34,10 +34,10 @@ local EXAMPLES = {
   },
   { name = "Streaming", patterns = { "^ChatCopyPaste", "^Details_Streamer", "^OBS", "^Stream" }, off = true },
 }
--- What the reload window shows when a raid follows a Mythic+ dungeon, as far as it's installed.
+-- What the reload window shows when a character enters a raid, as far as it's installed.
 local RELOAD = {
   enable = { "BigWigs", "BigWigs_Core", "BigWigs_Plugins", "DBM-Core", "Details", "MRT", "WeakAuras" },
-  disable = { "MythicDungeonTools", "RaiderIO" },
+  disable = { "AllTheThings", "SilverDragon", "SilverDragon_History", "SilverDragon_Overlay", "TomTom" },
 }
 local BANK_CHARACTER = "Bankalt"
 
@@ -89,8 +89,35 @@ local function matching(patterns)
   return addons
 end
 
+-- What is really running, while the tour pretends otherwise.
+local real
+
+-- Pretends the add-ons the staged sets want are running, so no row or button mentions a reload.
+local function stageRunning()
+  -- What the game's list compares the enabled add-ons with.
+  local startStatus = AddonList.startStatus
+  real = { running = runtime.running, startStatus = {} }
+  runtime.running = ns.Game.Enabled(runtime.catalog)
+  for index = 1, C_AddOns.GetNumAddOns() do
+    real.startStatus[index] = startStatus[index]
+    startStatus[index] = ns.Game.IsEnabled(index)
+  end
+end
+
+local function unstageRunning()
+  if real then
+    runtime.running = real.running
+    local startStatus = AddonList.startStatus
+    for index, status in ipairs(real.startStatus) do
+      startStatus[index] = status
+    end
+    real = nil
+  end
+end
+
 -- Replaces the sets with the examples and manages this character; the Default set takes the running add-ons.
 local function stageSets()
+  unstageRunning()
   local db = ns.db
   local ctx = ns.Game.Context()
   db.sets, db.nextSetId, db.unmanaged = {}, 1, {}
@@ -125,22 +152,24 @@ local function stageSets()
   return byName
 end
 
+-- Opens the list with `selected`, or with the character's add-ons.
 local function show(groupBy, selected)
   ns.db.settings.groupBy = groupBy
   if not AddonList:IsShown() then
     ShowUIPanel(AddonList)
   end
+  stageRunning()
   ns.AddonListUI.Select(selected and selected.id)
 end
 
--- The override view comes first: it takes the longest, which lets add-ons settle after a reload.
+-- The sets view comes first: it takes the longest, which lets add-ons settle after a reload.
 local VIEWS = {
   {
-    name = "override",
+    name = "sets",
     run = function(capture)
-      local sets = stageSets()
-      ns.Sets.SetOverride(sets.Streaming, ns.Game.CharacterName(), "on")
-      show("set", sets.Default)
+      stageContext({ instance = "raid", maxLevel = true })
+      stageSets()
+      show("category")
       C_Timer.NewTicker(SAMPLE_INTERVAL, function()
         -- The list may close early, which ends the samples.
         if AddonList:IsShown() then
@@ -148,11 +177,8 @@ local VIEWS = {
         end
       end, ns.AddonListUI.GRAPH_POINTS)
       after(GRAPH_SETTLE, function()
-        local menu = ns.SetsPanel.OpenMenu(sets.Streaming)
-        after(SETTLE, function()
-          capture(AddonList, function()
-            Menu.GetManager():CloseMenus()
-          end, menu and { menu } or nil)
+        capture(AddonList, function()
+          ns.Game.Context = getContext
         end)
       end)
     end,
@@ -163,6 +189,7 @@ local VIEWS = {
       stageContext({ instance = "raid", maxLevel = true })
       local sets = stageSets()
       show("category", sets.Raid)
+      ns.AddonListUI.SetShow("on")
       after(SETTLE, function()
         local menu = ns.SetsPanel.OpenMenu(sets.Raid)
         after(SETTLE, function()
@@ -220,6 +247,7 @@ local function restore(saved)
   if AddonList:IsShown() then
     HideUIPanel(AddonList)
   end
+  unstageRunning()
   ns.Game.Context = getContext
   local db = ns.db
   db.sets, db.nextSetId = saved.sets, saved.nextSetId

@@ -14,7 +14,7 @@ Vor allem eines: **Addons über alle Charaktere hinweg im Griff behalten.** Im S
 
 Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre es schon immer da gewesen. Keine zusätzlichen Fenster, nichts Neues zu lernen.
 
-![Die Bedingungen eines Sets in der AddOn-Liste](docs/images/conditions.png)
+![Links die Sets, rechts die Addons, die sie für einen Charakter im Schlachtzug ergeben](docs/images/sets.png)
 
 ## Funktionen
 
@@ -39,6 +39,8 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 3. Klick auf **Neues Set**, wähle, ob es Addons hinzufügt oder entfernt, hak sie an und füg per Rechtsklick Bedingungen hinzu, wann das Set gelten soll.
    Tipp: Per Rechtsklick auf ein Addon wählst du alle seine Sets auf einmal aus, mit Umschalt-Klick verschiebst du es ins ausgewählte Set und nimmst es aus den anderen heraus. So lässt sich die Liste später leicht aufteilen.
 
+![Art und Bedingungen eines Sets in seinem Rechtsklick-Menü](docs/images/conditions.png)
+
 ## Befehle
 
 - `/alp` öffnet die AddOn-Liste.
@@ -50,9 +52,7 @@ Alles passiert direkt im Fenster des Spiels und fügt sich dort ein, als wäre e
 
 ## Sets ein- und ausschalten
 
-Brauchst du manche Addons nur ab und zu, etwa zum Streamen? Pack sie in ein Set, schalte es für alle Charaktere aus und mach eine Ausnahme für den Charakter, den du gerade spielst:
-
-![Das Menü eines Sets, das für alle Charaktere aus ist, mit einer Ausnahme für einen](docs/images/override.png)
+Brauchst du manche Addons nur ab und zu, etwa zum Streamen? Pack sie in ein Set, schalte es für alle Charaktere aus und mach eine Ausnahme für den Charakter, den du gerade spielst.
 
 Oder nimm ein Makro, das die Ausnahme ein- und ausschaltet:
 

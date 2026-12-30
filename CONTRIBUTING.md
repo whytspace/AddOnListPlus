@@ -55,11 +55,11 @@ Only the TGA ships; `.pkgmeta` ignores the PNG and SVG.
 
 ## Screenshots
 
-README images come from the screenshot tour, never hand-taken screenshots. `/alp shot tour` closes the AddOn List, swaps in example sets (Raid, Mythic+, Bank alt, Druid, Questing, Raid focus, Streaming, filled with matching installed add-ons), stages each view (`VIEWS` in `UI/ScreenshotTour.lua`), captures it on a black and a white backdrop with all other UI hidden, and restores your sets at the end. Keep the mouse off the window while it runs. `/alp shot tour override` runs one view; `/alp shot` captures the open list as it is. Then turn each pair into a transparent PNG in `docs/images/`:
+README images come from the screenshot tour, never hand-taken screenshots. `/alp shot tour` closes the AddOn List, swaps in example sets (Raid, Mythic+, Bank alt, Druid, Questing, Raid focus, Streaming, filled with matching installed add-ons), stages each view (`VIEWS` in `UI/ScreenshotTour.lua`), captures it on a black and a white backdrop with all other UI hidden, and restores your sets at the end. Keep the mouse off the window while it runs. `/alp shot tour sets` runs one view; `/alp shot` captures the open list as it is. Then turn each pair into a transparent PNG in `docs/images/`:
 
 ```sh
 scripts/process-shots.sh              # after /alp shot tour
-scripts/process-shots.sh override     # after /alp shot tour override
+scripts/process-shots.sh sets         # after /alp shot tour sets
 ```
 
 The script reads the retail Screenshots folder; set `SHOTS_DIR` for other clients. ImageMagick is required, `pngquant` and `oxipng` are optional. A new view needs `VIEWS`, the `views` list in `process-shots.sh` (same order) and the README updated together. Both tools ship only in development checkouts: `@do-not-package@` and `.pkgmeta` cut them from releases.

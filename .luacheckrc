@@ -39,7 +39,8 @@ read_globals = {
   "ADDON_LIST_RESET_ALL_TO_DEFAULT",
   "ADDON_LIST_RESET_TO_DEFAULT",
   "ADDONS",
-  "AddonList",
+  -- The screenshot tour stages which add-ons are running.
+  AddonList = { other_fields = true, fields = { startStatus = { read_only = false, other_fields = true } } },
   "AddonList_Enable",
   "AddonList_HasOutOfDate",
   "AddonList_InitAddon",
