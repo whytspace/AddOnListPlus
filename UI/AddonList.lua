@@ -74,6 +74,35 @@ function AddonListUI.CreateSign(parent, size)
   return sign
 end
 
+-- Menu checkboxes are tiny on MoP Classic and have no box while unticked on Classic Era and TBC Anniversary. Retail and
+-- WoW Forever (project 18) have good ones.
+local OWN_MENU_CHECKBOX = WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and WOW_PROJECT_ID ~= 18
+local MENU_CHECKBOX_SIZE = 18
+
+-- A menu checkbox that looks like the AddOn List's on the Classic clients.
+function AddonListUI.CreateMenuCheckbox(parent, label, isSelected, setSelected)
+  local element = parent:CreateCheckbox(label, isSelected, setSelected)
+  if OWN_MENU_CHECKBOX then
+    element:AddInitializer(function(button)
+      local box = button.leftTexture1
+      box:SetAtlas("checkbox-minimal")
+      box:SetSize(MENU_CHECKBOX_SIZE, MENU_CHECKBOX_SIZE)
+      local mark
+      if isSelected() then
+        mark = button:AttachTexture()
+        local layer, level = box:GetDrawLayer()
+        mark:SetDrawLayer(layer, level + 1)
+        mark:SetAtlas("checkmark-minimal")
+        mark:SetSize(MENU_CHECKBOX_SIZE, MENU_CHECKBOX_SIZE)
+        mark:SetPoint("CENTER", box)
+      end
+      -- Where retail keeps the check.
+      button.leftTexture2 = mark
+    end)
+  end
+  return element
+end
+
 local MENU_SIGN_SIZE = 10
 -- Leading spaces make room for the sign, so the menu counts it into its width.
 local MENU_SIGN_ROOM = "     "
@@ -302,7 +331,7 @@ local function openRowMenu(row)
         local applies = ns.Conditions.Matches(other, ctx)
         local label = applies and other.name
           or GRAY_FONT_COLOR:WrapTextInColorCode(string.format(L["%s (doesn't apply)"], other.name))
-        local checkbox = root:CreateCheckbox(label, function()
+        local checkbox = AddonListUI.CreateMenuCheckbox(root, label, function()
           return other.addons[name] == true
         end, function()
           AddonListUI.SetIncluded(other, name, not other.addons[name])

@@ -433,7 +433,7 @@ local function toggleCondition(set, key, value)
 end
 
 local function conditionCheckbox(parent, set, key, value, label)
-  parent:CreateCheckbox(label, function()
+  ns.AddonListUI.CreateMenuCheckbox(parent, label, function()
     return ns.Conditions.Has(set, key, value)
   end, function()
     toggleCondition(set, key, value)
@@ -443,7 +443,7 @@ end
 -- A guild's checkbox, ticked for the whole guild and dimmed when only some ranks are, with its ranks as a submenu.
 -- Ranks that were chosen but are no longer in the guild are listed after the current ones.
 local function guildCheckbox(parent, set, guild)
-  local element = parent:CreateCheckbox(guildLabel(guild), function()
+  local element = ns.AddonListUI.CreateMenuCheckbox(parent, guildLabel(guild), function()
     return ns.Conditions.GuildState(set, guild) ~= nil
   end, function()
     ns.Conditions.ToggleGuild(set, guild)
@@ -467,7 +467,7 @@ local function guildCheckbox(parent, set, guild)
     current[rank] = true
   end
   local function rankCheckbox(rank, label)
-    element:CreateCheckbox(label, function()
+    ns.AddonListUI.CreateMenuCheckbox(element, label, function()
       return ns.Conditions.HasRank(set, guild, rank)
     end, function()
       ns.Conditions.ToggleRank(set, guild, rank, ranks)
@@ -709,7 +709,7 @@ local function buildOverrideMenu(root, set, listed)
   local function override()
     return ns.Sets.Override(set, character)
   end
-  root:CreateCheckbox(string.format(L["Override for %s"], ns.Game.PlayerLabel()), function()
+  ns.AddonListUI.CreateMenuCheckbox(root, string.format(L["Override for %s"], ns.Game.PlayerLabel()), function()
     return override() ~= nil
   end, function()
     local opposite = ns.Conditions.Matches(set, ns.Game.Context()) and "off" or "on"
@@ -747,7 +747,7 @@ function openMenu(owner, set, listed)
       ns.AddonListUI.AddMenuSign(radio, subtractive and "subtract" or "add")
     end
     root:CreateDivider()
-    root:CreateCheckbox(L["On for all characters"], function()
+    ns.AddonListUI.CreateMenuCheckbox(root, L["On for all characters"], function()
       return not set.disabled
     end, function()
       set.disabled = not set.disabled or nil
@@ -764,7 +764,7 @@ function openMenu(owner, set, listed)
     buildOverrideMenu(root, set, listed)
     if not set.subtractive then
       root:CreateDivider()
-      root:CreateCheckbox(L["Add new add-ons automatically"], function()
+      ns.AddonListUI.CreateMenuCheckbox(root, L["Add new add-ons automatically"], function()
         return set.autoAddNew
       end, function()
         set.autoAddNew = not set.autoAddNew

@@ -11,6 +11,7 @@
 - **[Change]** The AddOn List marks only the add-ons of the selected set, with a plus or minus. Add-ons in other sets no longer have a gray check, and the legend is gone.
 - **[Change]** The selected set is easier to spot.
 - **[Change]** Shift-click no longer takes an add-on out of sets that remove add-ons.
+- **[Fix]** Unticked entries in a set's right-click menu no longer miss their box on Classic Era and TBC Anniversary, and the checkboxes are no longer tiny on MoP Classic.
 
 ## v7 - 2026-12-27
 
