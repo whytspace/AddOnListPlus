@@ -7,7 +7,7 @@
 ## Category-deDE: Benutzerinterface
 ## Category-zhCN: 用户界面
 ## Author: whytspace
-## Version: 7
+## Version: 8
 ## IconTexture: Interface\AddOns\AddOnListPlus\Assets\logo
 ## SavedVariables: AddOnListPlusDB
 ## X-Website: https://github.com/whytspace/AddOnListPlus

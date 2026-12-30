@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v8 - 2026-12-30
+
 - **[New]** Sets can remove add-ons instead of adding them. Choose when you create a set, or later in its right-click menu.
 - **[New]** Sets apply from top to bottom, and you can drag them into the order you want.
 - **[New]** Your character's add-ons, below your sets, are what all sets add up to. Add-ons that miss another one they need are flagged.
